@@ -27,15 +27,24 @@ const monthJa = k => { const [y, m] = k.split('-').map(Number); return `${y}年$
 /* ---------- 状態 ---------- */
 const state = {
   tab: 'home',
+  vehicles: [],
   vehicle: null,
   records: [],
 };
 
 async function load() {
   const vehicles = await DB.getAll('vehicles');
+  vehicles.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
   const currentId = await DB.getMeta('currentVehicleId', null);
+  state.vehicles = vehicles;
   state.vehicle = vehicles.find(v => v.id === currentId) || vehicles[0] || null;
   state.records = state.vehicle ? await DB.recordsFor(state.vehicle.id) : [];
+}
+
+async function switchVehicle(id) {
+  await DB.setMeta('currentVehicleId', id);
+  await load();
+  render();
 }
 
 /* ---------- 計算 ---------- */
@@ -47,31 +56,56 @@ function fuelSorted() {
     .sort((a, b) => (a.odometer - b.odometer) || a.date.localeCompare(b.date));
 }
 
-// 満タン法：満タン給油から次の満タン給油までの距離 ÷ その間の給油量合計
+const RECENT_WINDOW = 5;
+
+// i番目より前の w 回分の給油で走った距離 ÷ その w 回の給油量（累積法）
+function spanEconomy(list, i, w) {
+  const from = i - w;
+  if (from < 0) return null;
+  const dist = list[i].odometer - list[from].odometer;
+  let liters = 0;
+  for (let k = from; k < i; k++) liters += list[k].liters || 0;
+  return dist > 0 && liters > 0 ? dist / liters : null;
+}
+
+/*
+ * 燃費の計算
+ * - 満タン給油どうしの間は「満タン法」で正確に出す（exact: true）
+ * - それ以外は「前回入れた量で次の給油までに走った距離」を目安として出す（exact: false）
+ *   金額指定・継ぎ足しでも給油を続けて記録すれば、回数が増えるほど平均は正確になる
+ * - 平均：最初の給油から最新の給油までの距離 ÷ 最新を除く全給油量（累積法）
+ * - 最近：直近5回分で同じ計算
+ */
 function computeEconomy() {
   const list = fuelSorted();
   const byId = {};
-  let lastFull = null;
-  let litersSince = 0;
-  let totalDist = 0;
-  let totalLiters = 0;
-  for (const r of list) {
-    if (lastFull) litersSince += r.liters || 0;
-    if (r.fullTank) {
-      if (lastFull && litersSince > 0 && r.odometer > lastFull.odometer) {
-        const dist = r.odometer - lastFull.odometer;
-        byId[r.id] = { kmpl: dist / litersSince, dist, liters: litersSince, date: r.date };
-        totalDist += dist;
-        totalLiters += litersSince;
+  let lastFullIdx = -1;
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i];
+    if (i > 0) {
+      if (r.fullTank && lastFullIdx >= 0) {
+        const dist = r.odometer - list[lastFullIdx].odometer;
+        let liters = 0;
+        for (let k = lastFullIdx + 1; k <= i; k++) liters += list[k].liters || 0;
+        if (dist > 0 && liters > 0) byId[r.id] = { kmpl: dist / liters, exact: true };
       }
-      lastFull = r;
-      litersSince = 0;
+      if (!byId[r.id]) {
+        const v = spanEconomy(list, i, 1);
+        if (v != null) byId[r.id] = { kmpl: v, exact: false };
+      }
     }
+    if (r.fullTank) lastFullIdx = i;
   }
-  const points = list.filter(r => byId[r.id]).map(r => ({ date: r.date, ...byId[r.id] }));
-  const latest = points.length ? points[points.length - 1].kmpl : null;
-  const avg = totalLiters > 0 ? totalDist / totalLiters : null;
-  return { byId, points, latest, avg };
+  const n = list.length;
+  const avg = n >= 2 ? spanEconomy(list, n - 1, n - 1) : null;
+  const recent = n >= 2 ? spanEconomy(list, n - 1, Math.min(RECENT_WINDOW, n - 1)) : null;
+  // グラフ用：各給油時点での直近5回平均（ばらつきをならす）
+  const points = [];
+  for (let i = 1; i < n; i++) {
+    const v = spanEconomy(list, i, Math.min(RECENT_WINDOW, i));
+    if (v != null) points.push({ date: list[i].date, kmpl: v });
+  }
+  return { byId, points, recent, avg, count: n };
 }
 
 function currentOdometer() {
@@ -96,6 +130,9 @@ function render() {
   $('#page-title').textContent = TITLES[state.tab];
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
   $('#fab').hidden = state.tab === 'settings';
+  const sw = $('#vehicle-switch');
+  sw.hidden = !state.vehicle;
+  if (state.vehicle) sw.querySelector('span').textContent = state.vehicle.name;
   const view = $('#view');
   if (!state.vehicle) {
     view.innerHTML = renderWelcome();
@@ -122,17 +159,18 @@ function renderHome() {
   const thisMonth = costByMonth()[monthKey(todayStr())] || 0;
   const recent = state.records.slice().sort(byDateDesc).slice(0, 3);
   return `
-    <div class="card hero">
+    <button class="card hero" data-action="pick-vehicle">
       ${v.photo ? `<img class="hero-photo" src="${v.photo}" alt="">` : `<div class="hero-photo placeholder">🚗</div>`}
       <div class="hero-text">
         <div class="hero-name">${esc(v.name)}</div>
         <div class="hero-sub">${esc([v.model, v.year && v.year + '年式', v.plate].filter(Boolean).join(' · '))}</div>
       </div>
-    </div>
+      <span class="hero-switch">${state.vehicles.length > 1 ? '切り替え' : '＋ 追加'}</span>
+    </button>
 
     <div class="stat-grid">
       <div class="stat"><div class="stat-label">走行距離</div><div class="stat-value">${odo ? Math.round(odo).toLocaleString('ja-JP') : '—'}<small> km</small></div></div>
-      <div class="stat"><div class="stat-label">直近の燃費</div><div class="stat-value">${fmt1(eco.latest)}<small> km/L</small></div></div>
+      <div class="stat"><div class="stat-label">最近の燃費<span class="sub">（直近${RECENT_WINDOW}回）</span></div><div class="stat-value">${fmt1(eco.recent)}<small> km/L</small></div></div>
       <div class="stat"><div class="stat-label">平均燃費</div><div class="stat-value">${fmt1(eco.avg)}<small> km/L</small></div></div>
       <div class="stat"><div class="stat-label">今月の費用</div><div class="stat-value">${yen(thisMonth)}</div></div>
     </div>
@@ -140,7 +178,7 @@ function renderHome() {
     <h3 class="section-title">最近の記録</h3>
     ${recent.length ? `<div class="list">${recent.map(r => recordRow(r, eco)).join('')}</div>`
       : `<div class="empty">まだ記録がありません。右下の「＋」から給油を記録しましょう。</div>`}
-    ${eco.points.length === 0 && state.records.length > 0 ? `<p class="note">燃費は「満タン」の給油が2回以上たまると表示されます。</p>` : ''}
+    ${eco.count === 1 ? `<p class="note">燃費は次の給油を記録すると表示されます。満タンでなくても、給油のたびに記録を続けると回数が増えるほど正確になります。</p>` : ''}
   `;
 }
 
@@ -152,9 +190,9 @@ function recordRow(r, eco) {
   const sub = [km(r.odometer)];
   if (r.type === 'fuel') {
     title = `給油 ${fmt1(r.liters)} L`;
-    sub.push(r.fullTank ? '満タン' : '継ぎ足し');
+    if (r.fullTank) sub.push('満タン');
     const e = eco.byId[r.id];
-    if (e) sub.push(`${fmt1(e.kmpl)} km/L`);
+    if (e) sub.push(`${e.exact ? '' : '約'}${fmt1(e.kmpl)} km/L`);
   }
   return `
     <button class="row" data-action="edit-record" data-id="${r.id}">
@@ -187,14 +225,14 @@ function renderStats() {
   const fuel = fuelSorted();
   const totalLiters = fuel.reduce((s, r) => s + (r.liters || 0), 0);
   const totalCost = state.records.reduce((s, r) => s + (r.cost || 0), 0);
-  const kmpls = eco.points.map(p => p.kmpl);
+  const distance = fuel.length >= 2 ? fuel[fuel.length - 1].odometer - fuel[0].odometer : null;
   const monthKeys = lastMonths(6);
   const maxMonth = Math.max(1, ...monthKeys.map(k => months[k] || 0));
 
   return `
     <div class="stat-grid">
       <div class="stat"><div class="stat-label">平均燃費</div><div class="stat-value">${fmt1(eco.avg)}<small> km/L</small></div></div>
-      <div class="stat"><div class="stat-label">最高 / 最低</div><div class="stat-value small">${kmpls.length ? `${fmt1(Math.max(...kmpls))} / ${fmt1(Math.min(...kmpls))}` : '—'}<small> km/L</small></div></div>
+      <div class="stat"><div class="stat-label">記録期間の走行</div><div class="stat-value">${distance != null ? Math.round(distance).toLocaleString('ja-JP') : '—'}<small> km</small></div></div>
       <div class="stat"><div class="stat-label">給油量の合計</div><div class="stat-value">${Math.round(totalLiters).toLocaleString('ja-JP')}<small> L</small></div></div>
       <div class="stat"><div class="stat-label">費用の合計</div><div class="stat-value">${yen(totalCost)}</div></div>
     </div>
@@ -202,7 +240,7 @@ function renderStats() {
     <h3 class="section-title">燃費の推移</h3>
     <div class="card chart-card">
       ${eco.points.length >= 2 ? economyChart(eco.points)
-        : `<div class="empty inline">満タン給油が3回以上たまるとグラフが表示されます。</div>`}
+        : `<div class="empty inline">給油を3回以上記録するとグラフが表示されます。</div>`}
     </div>
 
     <h3 class="section-title">月別の費用（直近6か月）</h3>
@@ -216,6 +254,30 @@ function renderStats() {
         </div>`;
       }).join('')}
     </div>`;
+}
+
+function vehicleThumb(v) {
+  return v.photo ? `<img class="row-icon photo" src="${v.photo}" alt="">` : `<span class="row-icon">🚗</span>`;
+}
+
+function openVehiclePicker() {
+  openSheet(`
+    <div class="sheet-head">
+      <span></span><h2>車を選ぶ</h2>
+      <button type="button" class="link" data-action="close">閉じる</button>
+    </div>
+    <div class="list">
+      ${state.vehicles.map(v => `
+      <button class="row" data-action="select-vehicle" data-id="${v.id}">
+        ${vehicleThumb(v)}
+        <span class="row-main"><span class="row-title">${esc(v.name)}</span><span class="row-sub">${esc([v.model, v.plate].filter(Boolean).join(' · ') || ' ')}</span></span>
+        ${v.id === state.vehicle.id ? '<span class="check">✓</span>' : ''}
+      </button>`).join('')}
+      <button class="row" data-action="new-vehicle">
+        <span class="row-icon">＋</span>
+        <span class="row-main"><span class="row-title">車を追加</span></span>
+      </button>
+    </div>`);
 }
 
 function lastMonths(n) {
@@ -248,18 +310,22 @@ function economyChart(points) {
       <text class="axis" x="${P.l}" y="${H - 6}">${esc(first.replaceAll('-', '/'))}</text>
       <text class="axis" x="${W - P.r}" y="${H - 6}" text-anchor="end">${esc(last.replaceAll('-', '/'))}</text>
     </svg>
-    <div class="chart-caption">単位：km/L（満タン給油ごと）</div>`;
+    <div class="chart-caption">単位：km/L（各給油時点での直近${RECENT_WINDOW}回の平均）</div>`;
 }
 
 function renderSettings() {
-  const v = state.vehicle;
   return `
     <h3 class="section-title">愛車</h3>
     <div class="list">
-      <button class="row" data-action="edit-vehicle">
-        <span class="row-icon">🚗</span>
-        <span class="row-main"><span class="row-title">${esc(v.name)}</span><span class="row-sub">車両情報を編集</span></span>
+      ${state.vehicles.map(v => `
+      <button class="row" data-action="edit-vehicle" data-id="${v.id}">
+        ${vehicleThumb(v)}
+        <span class="row-main"><span class="row-title">${esc(v.name)}</span><span class="row-sub">${v.id === state.vehicle.id ? '表示中 · ' : ''}車両情報を編集</span></span>
         <span class="chev">›</span>
+      </button>`).join('')}
+      <button class="row" data-action="new-vehicle">
+        <span class="row-icon">＋</span>
+        <span class="row-main"><span class="row-title">車を追加</span></span>
       </button>
     </div>
 
@@ -276,12 +342,13 @@ function renderSettings() {
       </label>
     </div>
     <p class="note">記録はこのiPhoneの中だけに保存されます。ホーム画面に追加したアプリから使うと、データが消えにくくなります。機種変更の前にはバックアップを書き出してください。</p>
-    <p class="note center">Car Viewer v0.1</p>`;
+    <p class="note center">Car Viewer v0.2</p>`;
 }
 
 /* ---------- シート（入力画面） ---------- */
 function openSheet(html, onMount) {
   const sheet = $('#sheet');
+  clearTimeout(closeSheet._t);
   sheet.innerHTML = html;
   sheet.hidden = false;
   $('#sheet-backdrop').hidden = false;
@@ -293,7 +360,13 @@ function closeSheet() {
   const sheet = $('#sheet');
   sheet.classList.remove('open');
   $('#sheet-backdrop').classList.remove('open');
-  setTimeout(() => { sheet.hidden = true; $('#sheet-backdrop').hidden = true; sheet.innerHTML = ''; }, 220);
+  closeSheet._t = setTimeout(() => { sheet.hidden = true; $('#sheet-backdrop').hidden = true; sheet.innerHTML = ''; }, 220);
+}
+
+function closeSheetNow() {
+  const sheet = $('#sheet');
+  sheet.classList.remove('open');
+  $('#sheet-backdrop').classList.remove('open');
 }
 
 function toast(msg) {
@@ -313,10 +386,12 @@ function sheetHeader(title, saveLabel = '保存') {
   </div>`;
 }
 
-function openVehicleForm() {
-  const v = state.vehicle || {};
+// vehicle を渡すと編集、渡さないと新規登録
+function openVehicleForm(vehicle) {
+  const v = vehicle || {};
+  const isNew = !vehicle;
   openSheet(`
-    ${sheetHeader(state.vehicle ? '車両情報' : '愛車を登録')}
+    ${sheetHeader(isNew ? (state.vehicles.length ? '車を追加' : '愛車を登録') : '車両情報')}
     <form id="sheet-form" class="form" autocomplete="off">
       <div class="photo-pick">
         <img id="photo-preview" ${v.photo ? `src="${v.photo}"` : 'hidden'} alt="">
@@ -336,6 +411,7 @@ function openVehicleForm() {
         <label class="field"><span>タンク容量（L）</span><input name="tankCapacity" inputmode="decimal" value="${esc(v.tankCapacity)}"></label>
         <label class="field"><span>いつもの油種</span><select name="fuelType">${FUEL_TYPES.map(f => `<option ${f === (v.fuelType || 'レギュラー') ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
       </div>
+      ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-vehicle" data-id="${v.id}">この車と記録を削除</button>`}
     </form>`, sheet => {
     let photo = v.photo || null;
     $('#photo-input', sheet).addEventListener('change', async e => {
@@ -363,13 +439,28 @@ function openVehicleForm() {
       };
       if (!vehicle.name) return;
       await DB.put('vehicles', vehicle);
-      await DB.setMeta('currentVehicleId', vehicle.id);
+      if (isNew) await DB.setMeta('currentVehicleId', vehicle.id);
       await load();
       closeSheet();
       render();
-      toast('保存しました');
+      toast(isNew && state.vehicles.length > 1 ? `${vehicle.name} に切り替えました` : '保存しました');
     });
   });
+}
+
+async function deleteVehicle(id) {
+  const v = state.vehicles.find(x => x.id === id);
+  if (!v) return;
+  const recs = await DB.recordsFor(id);
+  if (!confirm(`「${v.name}」と記録 ${recs.length} 件を削除します。元に戻せません。よろしいですか？`)) return;
+  for (const r of recs) await DB.delete('records', r.id);
+  await DB.delete('vehicles', id);
+  const rest = state.vehicles.filter(x => x.id !== id);
+  await DB.setMeta('currentVehicleId', rest[0]?.id || null);
+  await load();
+  closeSheet();
+  render();
+  toast('削除しました');
 }
 
 function openFuelForm(rec) {
@@ -380,8 +471,9 @@ function openFuelForm(rec) {
     odometer: null,
     liters: null,
     unitPrice: lastFuel?.unitPrice ?? null,
-    cost: null,
-    fullTank: true,
+    // いつも金額指定で入れているなら、前回の金額を初期値にする
+    cost: lastFuel && !lastFuel.fullTank ? lastFuel.cost : null,
+    fullTank: lastFuel ? !!lastFuel.fullTank : false,
     fuelType: state.vehicle.fuelType || 'レギュラー',
     station: lastFuel?.station || '',
     memo: '',
@@ -395,13 +487,13 @@ function openFuelForm(rec) {
         <label class="field"><span>走行距離（km）</span><input name="odometer" inputmode="numeric" required value="${esc(r.odometer ?? '')}" placeholder="${odoHint ? Math.round(odoHint) : ''}"></label>
       </div>
       <div class="field-row three">
-        <label class="field"><span>給油量（L）</span><input name="liters" inputmode="decimal" required value="${esc(r.liters ?? '')}"></label>
-        <label class="field"><span>単価（円/L）</span><input name="unitPrice" inputmode="decimal" value="${esc(r.unitPrice ?? '')}"></label>
         <label class="field"><span>金額（円）</span><input name="cost" inputmode="numeric" value="${esc(r.cost ?? '')}"></label>
+        <label class="field"><span>単価（円/L）</span><input name="unitPrice" inputmode="decimal" value="${esc(r.unitPrice ?? '')}"></label>
+        <label class="field"><span>給油量（L）</span><input name="liters" inputmode="decimal" required value="${esc(r.liters ?? '')}"></label>
       </div>
-      <p class="hint" id="calc-hint">単価か金額のどちらかを入れると、もう一方を自動で計算します。</p>
-      <label class="switch-row"><span>満タン</span><input type="checkbox" name="fullTank" ${r.fullTank ? 'checked' : ''}><span class="switch"></span></label>
-      <p class="hint">燃費は満タン給油から次の満タン給油までで計算します。継ぎ足しの分も合計に入ります。</p>
+      <p class="hint">3つのうち2つを入れると、残りを自動で計算します。レシートに給油量があればそれを優先してください。</p>
+      <label class="switch-row"><span>満タンにした</span><input type="checkbox" name="fullTank" ${r.fullTank ? 'checked' : ''}><span class="switch"></span></label>
+      <p class="hint">金額指定でも燃費は出ます（給油を続けて記録するほど正確になります）。満タンにした回どうしの間は、より正確な満タン法で計算します。</p>
       <div class="field-row">
         <label class="field"><span>油種</span><select name="fuelType">${FUEL_TYPES.map(f => `<option ${f === r.fuelType ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
         <label class="field"><span>スタンド</span><input name="station" value="${esc(r.station)}" placeholder="例：ENEOS ○○店"></label>
@@ -411,17 +503,28 @@ function openFuelForm(rec) {
     </form>`, sheet => {
     const form = $('#sheet-form', sheet);
     const L = form.liters, U = form.unitPrice, C = form.cost;
-    // 最後に手で入れたほうを優先して、もう一方を計算する
-    let lastEdited = r.cost != null && r.unitPrice == null ? 'cost' : 'unitPrice';
+    // 手で入れた順を覚えておき、直近に入れた2つから残り1つを計算する
+    const touched = [];
+    if (r.cost != null) touched.push('cost');
+    if (r.unitPrice != null) touched.push('unitPrice');
+    if (r.liters != null && !isNew) touched.push('liters');
+    const fields = { cost: C, unitPrice: U, liters: L };
     const recalc = () => {
-      const l = num(L.value), u = num(U.value), c = num(C.value);
-      if (!l) return;
-      if (lastEdited === 'unitPrice' && u != null) C.value = Math.round(l * u);
-      else if (lastEdited === 'cost' && c != null) U.value = (c / l).toFixed(1);
+      const given = touched.filter(k => num(fields[k].value) != null).slice(-2);
+      if (given.length < 2) return;
+      const c = num(C.value), u = num(U.value), l = num(L.value);
+      if (!given.includes('liters') && u > 0) L.value = (c / u).toFixed(2);
+      else if (!given.includes('cost')) C.value = Math.round(l * u);
+      else if (!given.includes('unitPrice') && l > 0) U.value = (c / l).toFixed(1);
     };
-    U.addEventListener('input', () => { lastEdited = 'unitPrice'; recalc(); });
-    C.addEventListener('input', () => { lastEdited = 'cost'; recalc(); });
-    L.addEventListener('input', recalc);
+    for (const [k, el] of Object.entries(fields)) {
+      el.addEventListener('input', () => {
+        const i = touched.indexOf(k);
+        if (i >= 0) touched.splice(i, 1);
+        touched.push(k);
+        recalc();
+      });
+    }
 
     form.addEventListener('submit', async e => {
       e.preventDefault();
@@ -429,7 +532,7 @@ function openFuelForm(rec) {
       const odometer = num(f.get('odometer'));
       const liters = num(f.get('liters'));
       if (odometer == null || liters == null || liters <= 0) {
-        toast('走行距離と給油量を入れてください');
+        toast('走行距離と給油量（または金額と単価）を入れてください');
         return;
       }
       const record = {
@@ -453,7 +556,7 @@ function openFuelForm(rec) {
       closeSheet();
       render();
       const e2 = computeEconomy().byId[record.id];
-      toast(e2 ? `保存しました（燃費 ${fmt1(e2.kmpl)} km/L）` : '保存しました');
+      toast(e2 ? `保存しました（燃費 ${e2.exact ? '' : '約'}${fmt1(e2.kmpl)} km/L）` : '保存しました');
     });
   });
 }
@@ -526,7 +629,14 @@ document.addEventListener('click', async e => {
   if (!el) return;
   const action = el.dataset.action;
   if (action === 'close') closeSheet();
-  else if (action === 'edit-vehicle') openVehicleForm();
+  else if (action === 'edit-vehicle') {
+    if (!state.vehicle) openVehicleForm();
+    else openVehicleForm(state.vehicles.find(v => v.id === el.dataset.id) || state.vehicle);
+  }
+  else if (action === 'new-vehicle') { closeSheetNow(); openVehicleForm(); }
+  else if (action === 'pick-vehicle') openVehiclePicker();
+  else if (action === 'select-vehicle') { closeSheet(); await switchVehicle(el.dataset.id); }
+  else if (action === 'delete-vehicle') deleteVehicle(el.dataset.id);
   else if (action === 'edit-record') {
     const r = state.records.find(x => x.id === el.dataset.id);
     if (r?.type === 'fuel') openFuelForm(r);
@@ -552,6 +662,7 @@ $('#fab').addEventListener('click', () => {
   else openFuelForm();
 });
 $('#sheet-backdrop').addEventListener('click', closeSheet);
+$('#vehicle-switch').addEventListener('click', openVehiclePicker);
 
 /* ---------- 起動 ---------- */
 (async () => {

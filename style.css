@@ -46,7 +46,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
   background: color-mix(in srgb, var(--bg) 88%, transparent);
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
 }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 640px; margin: 0 auto; }
 .topbar h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: .01em; }
+.vehicle-switch {
+  border: 0; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 14px;
+  border-radius: 999px; padding: 6px 12px; min-height: 34px; max-width: 55%; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.vehicle-switch[hidden] { display: none; }
 
 main {
   padding: 4px 16px calc(var(--tabbar-h) + var(--safe-b) + 88px);
@@ -59,7 +66,9 @@ main {
 }
 
 /* ホーム */
-.hero { display: flex; align-items: center; gap: 14px; }
+.hero { display: flex; align-items: center; gap: 14px; width: 100%; border: 0; text-align: left; cursor: pointer; }
+.hero-text { flex: 1; min-width: 0; }
+.hero-switch { color: var(--accent); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .hero-photo { width: 76px; height: 76px; border-radius: 14px; object-fit: cover; flex: none; }
 .hero-photo.placeholder { display: grid; place-items: center; background: var(--accent-soft); font-size: 36px; }
 .hero-name { font-size: 20px; font-weight: 700; }
@@ -68,6 +77,7 @@ main {
 .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
 .stat { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); padding: 12px 14px; }
 .stat-label { color: var(--muted); font-size: 13px; }
+.stat-label .sub { font-size: 11px; }
 .stat-value { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stat-value.small { font-size: 20px; }
 .stat-value small { font-size: 13px; font-weight: 500; color: var(--muted); }
@@ -89,6 +99,8 @@ main {
 .row-sub { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-amount { font-weight: 600; font-variant-numeric: tabular-nums; }
 .chev { color: var(--muted); font-size: 22px; }
+.row-icon.photo { object-fit: cover; padding: 0; }
+.check { color: var(--accent); font-weight: 700; font-size: 18px; }
 .group-head { display: flex; justify-content: space-between; color: var(--muted); font-size: 14px; font-weight: 600; margin: 18px 4px 6px; }
 
 .empty { color: var(--muted); text-align: center; padding: 28px 12px; background: var(--card); border-radius: 16px; }

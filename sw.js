@@ -1,6 +1,6 @@
 // アプリ本体をキャッシュして、電波がなくても開けるようにする。
 // ファイルを更新したら VERSION を上げる。
-const VERSION = 'v0.1.0';
+const VERSION = 'v0.2.0';
 const CACHE = 'car-viewer-' + VERSION;
 const ASSETS = [
   './', 'index.html', 'style.css', 'db.js', 'app.js', 'manifest.webmanifest',
