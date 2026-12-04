@@ -1,13 +1,21 @@
 'use strict';
 
-const APP_VERSION = 'v0.6.0'; // sw.js の VERSION と合わせる
+const APP_VERSION = 'v1.0.0'; // sw.js の VERSION と合わせる
 
 /* ---------- 定数と小さな道具 ---------- */
 const FUEL_TYPES = ['レギュラー', 'ハイオク', '軽油'];
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const num = v => (v === '' || v === null || v === undefined || isNaN(Number(v))) ? null : Number(v);
+// 数字の欄：全角数字・カンマ・空白も受け付ける（「4,475」「１２３」など）。数字でなければ null
+const num = v => {
+  if (v === null || v === undefined) return null;
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  const s = String(v).normalize('NFKC').replace(/[,\s]/g, '');
+  if (s === '') return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+};
 const yen = v => v == null ? '—' : '¥' + Math.round(v).toLocaleString('ja-JP');
 const km = v => v == null ? '—' : Math.round(v).toLocaleString('ja-JP') + ' km';
 const fmt1 = v => v == null ? '—' : v.toFixed(1);
@@ -166,7 +174,7 @@ function renderHome() {
   const upcoming = computeUpcoming(state.records, v, odo);
   return `
     <button class="card hero" data-action="pick-vehicle">
-      ${v.photo ? `<img class="hero-photo" src="${v.photo}" alt="">` : `<div class="hero-photo placeholder">🚗</div>`}
+      ${v.photo ? `<img class="hero-photo" src="${esc(v.photo)}" alt="">` : `<div class="hero-photo placeholder">🚗</div>`}
       <div class="hero-text">
         <div class="hero-name">${esc(v.name)}</div>
         <div class="hero-sub">${esc([v.model, v.year && v.year + '年式', v.plate].filter(Boolean).join(' · '))}</div>
@@ -196,7 +204,7 @@ function upcomingRow(it) {
   const cls = it.overdue ? 'due over' : it.soon ? 'due soon' : 'due';
   const when = [it.dueDate && dateJa(it.dueDate), it.dueOdo != null && km(it.dueOdo)].filter(Boolean).join(' / ');
   return `
-    <button class="row" ${it.id ? `data-action="edit-record" data-id="${it.id}"` : 'data-action="edit-vehicle"'}>
+    <button class="row" ${it.id ? `data-action="edit-record" data-id="${esc(it.id)}"` : 'data-action="edit-vehicle"'}>
       <span class="row-icon">${it.overdue ? '⚠️' : '📅'}</span>
       <span class="row-main">
         <span class="row-title">${esc(it.title)}${it.note ? `<small class="tag">${esc(it.note)}</small>` : ''}</span>
@@ -223,7 +231,7 @@ function recordRow(r, eco) {
     if (e) sub.push(`${e.exact ? '' : '約'}${fmt1(e.kmpl)} km/L`);
   }
   return `
-    <button class="row" data-action="edit-record" data-id="${r.id}">
+    <button class="row" data-action="edit-record" data-id="${esc(r.id)}">
       ${r.type === 'tire' ? tireIcon(r) : `<span class="row-icon">${t.icon}</span>`}
       <span class="row-main">
         <span class="row-title">${esc(title)}</span>
@@ -315,7 +323,7 @@ function renderStats() {
 }
 
 function vehicleThumb(v) {
-  return v.photo ? `<img class="row-icon photo" src="${v.photo}" alt="">` : `<span class="row-icon">🚗</span>`;
+  return v.photo ? `<img class="row-icon photo" src="${esc(v.photo)}" alt="">` : `<span class="row-icon">🚗</span>`;
 }
 
 function openVehiclePicker() {
@@ -326,7 +334,7 @@ function openVehiclePicker() {
     </div>
     <div class="list">
       ${state.vehicles.map(v => `
-      <button class="row" data-action="select-vehicle" data-id="${v.id}">
+      <button class="row" data-action="select-vehicle" data-id="${esc(v.id)}">
         ${vehicleThumb(v)}
         <span class="row-main"><span class="row-title">${esc(v.name)}</span><span class="row-sub">${esc([v.model, v.plate].filter(Boolean).join(' · ') || ' ')}</span></span>
         ${v.id === state.vehicle.id ? '<span class="check">✓</span>' : ''}
@@ -376,7 +384,7 @@ function renderSettings() {
     <h3 class="section-title">愛車</h3>
     <div class="list">
       ${state.vehicles.map(v => `
-      <button class="row" data-action="edit-vehicle" data-id="${v.id}">
+      <button class="row" data-action="edit-vehicle" data-id="${esc(v.id)}">
         ${vehicleThumb(v)}
         <span class="row-main"><span class="row-title">${esc(v.name)}</span><span class="row-sub">${v.id === state.vehicle.id ? '表示中 · ' : ''}車両情報を編集</span></span>
         <span class="chev">›</span>
@@ -473,7 +481,7 @@ function openVehicleForm(vehicle) {
     ${sheetHeader(isNew ? (state.vehicles.length ? '車を追加' : '愛車を登録') : '車両情報')}
     <form id="sheet-form" class="form" autocomplete="off">
       <div class="photo-pick">
-        <img id="photo-preview" ${v.photo ? `src="${v.photo}"` : 'hidden'} alt="">
+        <img id="photo-preview" ${v.photo ? `src="${esc(v.photo)}"` : 'hidden'} alt="">
         <label class="btn">写真を選ぶ<input type="file" accept="image/*" id="photo-input" hidden></label>
       </div>
       <label class="field"><span>名前（必須）</span><input name="name" required value="${esc(v.name)}" placeholder="例：マイカー"></label>
@@ -500,7 +508,7 @@ function openVehicleForm(vehicle) {
         ${WIPER_POSITIONS.map(w => `<label class="field"><span>${w.label}</span><input name="wiper-${w.key}" value="${esc(v.wipers?.[w.key])}" placeholder="${w.placeholder}"></label>`).join('')}
         <p class="hint">品番や長さを入れておくと、ワイパーゴム交換を記録するときに表示されます。</p>
       </div>
-      ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-vehicle" data-id="${v.id}">この車と記録を削除</button>`}
+      ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-vehicle" data-id="${esc(v.id)}">この車と記録を削除</button>`}
     </form>`, sheet => {
     let photo = v.photo || null;
     $('#photo-input', sheet).addEventListener('change', async e => {
@@ -595,7 +603,7 @@ function openFuelForm(rec) {
         <label class="field"><span>スタンド</span><input name="station" value="${esc(r.station)}" placeholder="例：ENEOS ○○店"></label>
       </div>
       <label class="field"><span>メモ</span><textarea name="memo" rows="2">${esc(r.memo)}</textarea></label>
-      ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-record" data-id="${rec.id}">この記録を削除</button>`}
+      ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-record" data-id="${esc(rec.id)}">この記録を削除</button>`}
     </form>`, sheet => {
     const form = $('#sheet-form', sheet);
     const L = form.liters, U = form.unitPrice, C = form.cost;
@@ -747,21 +755,61 @@ async function exportBackup() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+// 読み込むファイルの中身を確かめて、表示で壊れない形にそろえる。おかしなところがあれば理由を投げる
+const NUM_KEYS = ['odometer', 'liters', 'unitPrice', 'cost', 'nextOdometer', 'durationMonths', 'initialKm', 'treadDepth', 'tankCapacity', 'purchaseOdometer', 'createdAt', 'updatedAt'];
+const STR_LIST_KEYS = ['shampoos', 'preps', 'coatings'];
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const PHOTO_RE = /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+function cleanItem(o, what) {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error(`${what}の形式が違います`);
+  if (typeof o.id !== 'string' || !o.id) throw new Error(`${what}に id がありません`);
+  const x = {};
+  for (const [k, v] of Object.entries(o)) {
+    if (k === '__proto__') continue;
+    if (NUM_KEYS.includes(k)) x[k] = num(v);
+    else if (STR_LIST_KEYS.includes(k)) x[k] = Array.isArray(v) ? v.filter(s => typeof s === 'string') : [];
+    else if (k === 'photo') x[k] = typeof v === 'string' && PHOTO_RE.test(v) ? v : null;
+    else if (k === 'positions') {
+      x[k] = {};
+      for (const [no, pos] of Object.entries(v || {})) if (['1', '2', '3', '4'].includes(no) && POS.includes(pos)) x[k][no] = pos;
+    } else if (k === 'wipers') {
+      x[k] = Object.fromEntries(WIPER_POSITIONS.map(w => [w.key, typeof v?.[w.key] === 'string' ? v[w.key] : '']));
+    } else if (v === null || ['string', 'number', 'boolean'].includes(typeof v)) x[k] = v;
+  }
+  return x;
+}
+function cleanBackup(data) {
+  if (!data || data.app !== 'car-viewer' || !Array.isArray(data.records)) throw new Error('Car Viewer のバックアップではありません');
+  const vehicles = (Array.isArray(data.vehicles) ? data.vehicles : []).map(v => {
+    const x = cleanItem(v, '車');
+    if (typeof x.name !== 'string' || !x.name) x.name = '名前なし';
+    return x;
+  });
+  const ids = new Set(vehicles.map(v => v.id));
+  const records = data.records.map(r => {
+    const x = cleanItem(r, '記録');
+    if (typeof x.date !== 'string' || !DATE_RE.test(x.date)) throw new Error('日付のない記録があります');
+    if (!ids.has(x.vehicleId)) throw new Error('車が見つからない記録があります');
+    if (typeof x.type !== 'string' || !RECORD_TYPES[x.type]) throw new Error('種類のわからない記録があります');
+    if (x.type === 'tire' && x.category === '購入' && !SEASONS[x.season]) x.season = 'summer';
+    return x;
+  });
+  const meta = (Array.isArray(data.meta) ? data.meta : [])
+    .filter(m => m && typeof m.key === 'string' && m.key === 'currentVehicleId' && (m.value === null || typeof m.value === 'string'))
+    .map(m => ({ key: m.key, value: m.value }));
+  return { vehicles, records, meta };
+}
+
 async function importBackup(file) {
   try {
-    const data = JSON.parse(await file.text());
-    if (data.app !== 'car-viewer' || !Array.isArray(data.records)) throw new Error('形式が違います');
-    if (!confirm(`記録 ${data.records.length} 件を読み込みます。今のデータは置き換わります。よろしいですか？`)) return;
-    for (const r of await DB.getAll('records')) await DB.delete('records', r.id);
-    for (const v of await DB.getAll('vehicles')) await DB.delete('vehicles', v.id);
-    for (const v of data.vehicles || []) await DB.put('vehicles', v);
-    for (const r of data.records) await DB.put('records', r);
-    for (const m of data.meta || []) await DB.put('meta', m);
+    const clean = cleanBackup(JSON.parse(await file.text()));
+    if (!confirm(`車 ${clean.vehicles.length} 台・記録 ${clean.records.length} 件を読み込みます。今のデータは置き換わります。よろしいですか？`)) return;
+    await DB.replaceAll(clean);
     await load();
     render();
     toast('バックアップから戻しました');
   } catch (e) {
-    toast('読み込めませんでした：' + e.message);
+    toast('読み込めませんでした（今のデータはそのままです）：' + e.message);
   }
 }
 

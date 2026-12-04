@@ -186,9 +186,9 @@ function renderTires() {
   const cards = active.map(set => {
     const mounted = set.id === mountedId;
     const w = wearStatus(set);
-    return `<div class="card tire-card ${set.season}">
+    return `<div class="card tire-card ${esc(set.season)}">
       <div class="tire-head">
-        <span class="season ${set.season}">${SEASONS[set.season].short}</span>
+        <span class="season ${esc(set.season)}">${SEASONS[set.season]?.short || ''}</span>
         <div class="tire-title">
           <div class="row-title">${esc(setName(set))}</div>
           <div class="row-sub">${esc([set.size, set.directional && '方向性', `${dateJa(set.date)}購入`].filter(Boolean).join(' · '))}</div>
@@ -209,8 +209,8 @@ function renderTires() {
       </div>
       ${setHistory(set)}
       <div class="btn-row">
-        ${mounted ? '' : `<button class="btn primary" data-action="tire-swap" data-id="${set.id}">このタイヤに履き替え</button>`}
-        <button class="btn" data-action="edit-record" data-id="${set.id}">編集</button>
+        ${mounted ? '' : `<button class="btn primary" data-action="tire-swap" data-id="${esc(set.id)}">このタイヤに履き替え</button>`}
+        <button class="btn" data-action="edit-record" data-id="${esc(set.id)}">編集</button>
       </div>
     </div>`;
   }).join('');
@@ -222,7 +222,7 @@ function renderTires() {
     <button class="btn wide" data-action="tire-set-new">＋ タイヤセットを追加</button>
     <p class="note">買い替えの目安は一般的な値です（夏タイヤ：5年・40,000km、スタッドレス：4年・25,000km）。走行距離は、そのタイヤを付けていた間だけを数えます。</p>
     ${retired.length ? `<h3 class="section-title">使い終わったタイヤ</h3>
-      <div class="list">${retired.map(s => `<button class="row" data-action="edit-record" data-id="${s.id}">
+      <div class="list">${retired.map(s => `<button class="row" data-action="edit-record" data-id="${esc(s.id)}">
         ${tireIcon(s)}
         <span class="row-main"><span class="row-title">${esc(setName(s))}</span><span class="row-sub">${esc(`${dateJa(s.date)}購入 · ${km(setDistance(s.id))} 走行`)}</span></span>
       </button>`).join('')}</div>` : ''}
@@ -286,7 +286,7 @@ function openTireSetForm(rec) {
         </div>`
       : `<label class="switch-row"><span>使い終わった（廃棄・売却）</span><input type="checkbox" name="retired" ${r.retired ? 'checked' : ''}><span class="switch"></span></label>`}
       <label class="field"><span>メモ</span><textarea name="memo" rows="2">${esc(r.memo)}</textarea></label>
-      ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-record" data-id="${rec.id}">このタイヤセットを削除</button>`}
+      ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-record" data-id="${esc(rec.id)}">このタイヤセットを削除</button>`}
     </form>`, sheet => {
     const form = $('#sheet-form', sheet);
     if (isNew) form.mountedNow.addEventListener('change', () => { $('#mount-now', sheet).hidden = !form.mountedNow.checked; });
@@ -341,7 +341,7 @@ function openTireSwapForm(setId, rec) {
     ${sheetHeader(isNew ? 'タイヤの履き替え' : '履き替えの記録')}
     <form id="sheet-form" class="form" autocomplete="off">
       <div class="chips" role="radiogroup" aria-label="付けるタイヤ">
-        ${sets.map(s => `<label class="chip"><input type="radio" name="setId" value="${s.id}" ${s.id === chosen ? 'checked' : ''}><span>${esc(setName(s))}</span></label>`).join('')}
+        ${sets.map(s => `<label class="chip"><input type="radio" name="setId" value="${esc(s.id)}" ${s.id === chosen ? 'checked' : ''}><span>${esc(setName(s))}</span></label>`).join('')}
       </div>
       <div class="field-row">
         <label class="field"><span>日付</span><input name="date" type="date" required value="${esc(rec?.date || todayStr())}"></label>
@@ -354,7 +354,7 @@ function openTireSwapForm(setId, rec) {
         <label class="field"><span>店舗</span><input name="shop" value="${esc(rec?.shop)}" placeholder="自分で／○○店"></label>
       </div>
       <label class="field"><span>メモ</span><textarea name="memo" rows="2">${esc(rec?.memo)}</textarea></label>
-      ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-record" data-id="${rec.id}">この記録を削除</button>`}
+      ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-record" data-id="${esc(rec.id)}">この記録を削除</button>`}
     </form>`, sheet => {
     const form = $('#sheet-form', sheet);
     let positions;
@@ -413,7 +413,7 @@ function openTireCheckForm(setId, rec) {
       <label class="field"><span>いちばん浅い溝の深さ（mm）</span><input name="treadDepth" inputmode="decimal" required value="${esc(rec?.treadDepth ?? '')}"></label>
       <p class="hint">新品はおよそ${s.treadNew}mm。${set.season === 'winter' ? 'スタッドレスは溝が新品の半分になると（プラットフォームが出ると）冬用として使えません。' : '1.6mmでスリップサインが出て使用禁止です。4mmを切ったら交換を考えましょう。'}</p>
       <label class="field"><span>メモ</span><textarea name="memo" rows="2" placeholder="空気圧、ひび割れなど">${esc(rec?.memo)}</textarea></label>
-      ${rec ? `<button type="button" class="btn danger" data-action="delete-record" data-id="${rec.id}">この記録を削除</button>` : ''}
+      ${rec ? `<button type="button" class="btn danger" data-action="delete-record" data-id="${esc(rec.id)}">この記録を削除</button>` : ''}
     </form>`, sheet => {
     const form = $('#sheet-form', sheet);
     form.addEventListener('submit', async e => {
@@ -456,5 +456,5 @@ function describeTire(r) {
 function tireIcon(r) {
   const set = tireSetOf(r);
   if (!set) return '<span class="row-icon">🛞</span>';
-  return `<span class="row-icon season ${set.season}">${SEASONS[set.season]?.short || ''}</span>`;
+  return `<span class="row-icon season ${esc(set.season)}">${SEASONS[set.season]?.short || ''}</span>`;
 }

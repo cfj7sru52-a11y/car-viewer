@@ -191,7 +191,7 @@ function openRecordForm(type, rec) {
       ${fieldsHtml(t.fields, r)}
       <p class="hint" id="suggest-hint" hidden></p>
       <label class="field"><span>メモ</span><textarea name="memo" rows="2">${esc(r.memo)}</textarea></label>
-      ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-record" data-id="${rec.id}">この記録を削除</button>`}
+      ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-record" data-id="${esc(rec.id)}">この記録を削除</button>`}
     </form>`, sheet => {
     const form = $('#sheet-form', sheet);
     const hint = $('#suggest-hint', sheet);
