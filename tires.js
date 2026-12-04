@@ -4,7 +4,7 @@
  *
  * データはすべて records（type: 'tire'）に入れる。
  * - category '購入'    … タイヤセット1組（夏タイヤ／スタッドレス）。この記録の id がセットの id
- *                         season, brand, size, pattern（ローテーション方式）, retired
+ *                         season, brand, size, directional（方向性タイヤ）, retired
  * - category '履き替え' … そのセットを車に付けた記録。setId と positions（タイヤ番号→位置）
  *                         同じセットを付け直せばローテーションだけの記録になる
  * - category '点検'    … 溝の深さなど。setId, treadDepth
@@ -19,11 +19,11 @@ const SEASONS = {
 };
 // ローテーション方式：今の位置 → 次の位置
 const PATTERNS = {
-  swap: { label: '前後入れ替え（左右そのまま）', map: { FL: 'RL', RL: 'FL', FR: 'RR', RR: 'FR' } },
-  ff: { label: 'FF車向け（前→後ろへまっすぐ、後ろ→前へクロス）', map: { FL: 'RL', FR: 'RR', RL: 'FR', RR: 'FL' } },
-  fr: { label: 'FR・4WD車向け（後ろ→前へまっすぐ、前→後ろへクロス）', map: { RL: 'FL', RR: 'FR', FL: 'RR', FR: 'RL' } },
-  x: { label: 'クロス（対角へ）', map: { FL: 'RR', RR: 'FL', FR: 'RL', RL: 'FR' } },
+  swap: { label: '前後のみ入れ替え（方向性タイヤ）', map: { FL: 'RL', RL: 'FL', FR: 'RR', RR: 'FR' } },
+  ff: { label: '前後左右の入れ替え（前輪は後ろへまっすぐ、後輪は前へ左右を替えて）', map: { FL: 'RL', FR: 'RR', RL: 'FR', RR: 'FL' } },
 };
+// 方向性タイヤは回転方向が決まっているので左右を替えられない。それ以外は標準的な前後左右の入れ替え
+const patternOf = set => (set.directional ? 'swap' : 'ff');
 const INITIAL_POSITIONS = { 1: 'FL', 2: 'FR', 3: 'RL', 4: 'RR' };
 
 const tireRecs = () => state.records.filter(r => r.type === 'tire');
@@ -57,7 +57,7 @@ function rotate(positions, pattern) {
 
 function nextPositions(set, except) {
   const last = lastPositions(set.id, except);
-  return last ? rotate(last, set.pattern || 'swap') : { ...INITIAL_POSITIONS };
+  return last ? rotate(last, patternOf(set)) : { ...INITIAL_POSITIONS };
 }
 
 // 購入後にこのセットを付けて走った距離（付けていた区間だけを合計）
@@ -158,7 +158,7 @@ function moveList(from, to) {
 function diagramPair(set, mounted) {
   const last = lastPositions(set.id);
   const next = nextPositions(set);
-  const pattern = PATTERNS[set.pattern || 'swap'];
+  const pattern = PATTERNS[patternOf(set)];
   if (!last) {
     return `<div class="diagram-pair single">${carSvg(next, set.season, '次に付ける位置')}</div>
       <p class="note">まだ付けた記録がありません。最初はタイヤに1〜4の印を付け、図の位置に付けてください。</p>`;
@@ -194,7 +194,7 @@ function renderTires() {
         <span class="season ${set.season}">${SEASONS[set.season].short}</span>
         <div class="tire-title">
           <div class="row-title">${esc(setName(set))}</div>
-          <div class="row-sub">${esc([set.size, `${dateJa(set.date)}購入`].filter(Boolean).join(' · '))}</div>
+          <div class="row-sub">${esc([set.size, set.directional && '方向性', `${dateJa(set.date)}購入`].filter(Boolean).join(' · '))}</div>
         </div>
         <span class="status ${mounted ? 'on' : ''}">${mounted ? '装着中' : '保管中'}</span>
       </div>
@@ -239,10 +239,6 @@ function seasonChips(value) {
     `<label class="chip"><input type="radio" name="season" value="${k}" ${k === value ? 'checked' : ''}><span>${s.label}</span></label>`).join('')}</div>`;
 }
 
-function patternSelect(value) {
-  return `<select name="pattern">${Object.entries(PATTERNS).map(([k, p]) =>
-    `<option value="${k}" ${k === value ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select>`;
-}
 
 async function saveAndClose(record, msg = '保存しました') {
   await DB.put('records', record);
@@ -258,7 +254,7 @@ function openTireSetForm(rec) {
   const r = rec || {
     date: todayStr(),
     season: sets.some(s => s.season === 'summer' && !s.retired) ? 'winter' : 'summer',
-    pattern: 'swap',
+    directional: false,
   };
   const odoHint = currentOdometer();
   openSheet(`
@@ -274,8 +270,8 @@ function openTireSetForm(rec) {
         <label class="field"><span>購入時の走行距離（km）</span><input name="odometer" inputmode="numeric" value="${esc(r.odometer ?? '')}" placeholder="${odoHint ? Math.round(odoHint) : ''}"></label>
       </div>
       <label class="field"><span>金額（円）</span><input name="cost" inputmode="numeric" value="${esc(r.cost ?? '')}"></label>
-      <label class="field"><span>ローテーションの方式</span>${patternSelect(r.pattern)}</label>
-      <p class="hint">履き替えのたびに、この方式で位置を入れ替えます。回転方向の指定があるタイヤは「前後入れ替え」を選んでください。</p>
+      <label class="switch-row"><span>方向性タイヤ</span><input type="checkbox" name="directional" ${r.directional ? 'checked' : ''}><span class="switch"></span></label>
+      <p class="hint">タイヤの側面に回転方向の矢印（ROTATION）があるものです。オンなら前後だけ入れ替え、オフなら前後左右を入れ替えます。</p>
       ${isNew ? `<label class="switch-row"><span>今このタイヤを付けている</span><input type="checkbox" name="mountedNow" ${mountedSetId() ? '' : 'checked'}><span class="switch"></span></label>
         <p class="hint">オンにすると、購入日に1〜4番を左前・右前・左後・右後に付けたとして記録します。</p>`
       : `<label class="switch-row"><span>使い終わった（廃棄・売却）</span><input type="checkbox" name="retired" ${r.retired ? 'checked' : ''}><span class="switch"></span></label>`}
@@ -298,7 +294,7 @@ function openTireSetForm(rec) {
         date: f.get('date'),
         odometer: num(f.get('odometer')),
         cost: num(f.get('cost')),
-        pattern: f.get('pattern'),
+        directional: f.get('directional') === 'on',
         retired: f.get('retired') === 'on',
         memo: f.get('memo').trim(),
         createdAt: rec?.createdAt || Date.now(),
@@ -351,7 +347,7 @@ function openTireSwapForm(setId, rec) {
       const set = sets.find(s => s.id === chosen);
       if (!set) return;
       const last = lastPositions(set.id, rec);
-      positions = !last ? { ...INITIAL_POSITIONS } : form.rotated.checked ? rotate(last, set.pattern || 'swap') : { ...last };
+      positions = !last ? { ...INITIAL_POSITIONS } : form.rotated.checked ? rotate(last, patternOf(set)) : { ...last };
       $('#swap-preview', sheet).innerHTML = `<div class="diagram-pair ${last ? '' : 'single'}">
           ${last ? carSvg(last, set.season, '前回の位置') + '<div class="pair-arrow">→</div>' : ''}
           ${carSvg(positions, set.season, '今回付ける位置')}
@@ -429,7 +425,7 @@ function openTireRecord(r) {
 
 function describeTire(r) {
   const set = r.setId ? state.records.find(x => x.id === r.setId) : null;
-  if (r.category === '購入') return { title: `タイヤ購入 ${setName(r)}`, extra: [r.size] };
+  if (r.category === '購入') return { title: `タイヤ購入 ${setName(r)}`, extra: [r.size, r.directional && '方向性'] };
   if (r.category === '履き替え') return { title: `タイヤ履き替え${r.rotated ? '＋ローテーション' : ''}`, extra: [set && setName(set), r.shop] };
   if (r.category === '点検') return { title: 'タイヤ点検', extra: [set && setName(set), `溝 ${r.treadDepth}mm`] };
   return null;
