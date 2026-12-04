@@ -316,3 +316,4 @@ main {
 .prod-del { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--line); color: var(--muted); cursor: pointer; }
 .add-prod { align-self: flex-start; min-height: 36px; padding: 4px 0; font-weight: 600; }
 .tab span { white-space: nowrap; }
+.prod-group[hidden] { display: none; }

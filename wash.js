@@ -2,7 +2,7 @@
 /*
  * 洗車タブ
  * 記録は records（type: 'wash'）。区分は 手洗い／洗車機／その他。
- * 手洗いのときだけ、使った溶剤を3つの欄に複数入れられる。
+ * 手洗いのときは、使った溶剤を3つの欄に複数入れられる。洗車機のときはコーティングの欄だけ出す。
  *   shampoos: シャンプー、preps: 下地処理、coatings: コーティング（すべて文字列の配列）
  *   durationMonths: コーティングの持続の目安（か月）→ ホームの予定に塗り直しの目安を出す
  * 以前の形式（区分「コーティング」、coatingName）も読めるようにしてある。
@@ -10,10 +10,12 @@
 
 const WASH_CATEGORIES = ['手洗い', '洗車機', 'その他'];
 const PRODUCT_GROUPS = [
-  { key: 'shampoos', label: 'シャンプー', placeholder: '例：○○ カーシャンプー' },
-  { key: 'preps', label: '下地処理', placeholder: '例：鉄粉除去剤、粘土' },
-  { key: 'coatings', label: 'コーティング', placeholder: '例：ガラス系 ○○' },
+  { key: 'shampoos', label: 'シャンプー', placeholder: '例：○○ カーシャンプー', cats: ['手洗い'] },
+  { key: 'preps', label: '下地処理', placeholder: '例：鉄粉除去剤、粘土', cats: ['手洗い'] },
+  { key: 'coatings', label: 'コーティング', placeholder: '例：ガラス系 ○○', cats: ['手洗い', '洗車機'] },
 ];
+const groupShown = (g, cat) => g.cats.includes(cat);
+const productsShown = cat => PRODUCT_GROUPS.some(g => groupShown(g, cat));
 
 const washRecs = () => state.records.filter(r => r.type === 'wash').sort(byDateDesc);
 
@@ -34,7 +36,8 @@ function describeWash(r) {
   const extra = [r.shop];
   const names = [...(r.shampoos || []), ...(r.preps || []), ...coatingsOf(r)];
   if (names.length) extra.push(names.join('、'));
-  return { title: `${washCategory(r)}洗車${hasCoating(r) ? '＋コーティング' : ''}`.replace('その他洗車', '洗車（その他）'), extra };
+  const base = { 手洗い: '手洗い洗車', 洗車機: '洗車機', その他: '洗車（その他）' }[washCategory(r)] || '洗車';
+  return { title: `${base}${hasCoating(r) ? '＋コーティング' : ''}`, extra };
 }
 
 // 過去に使った溶剤の名前（入力候補）
@@ -82,7 +85,7 @@ function renderWash() {
         <div class="row-sub">${esc(dateJa(coat.date))}（${daysAgo(coat.date)}）${coat.durationMonths ? ` · 持続の目安 ${coat.durationMonths}か月` : ''}</div>
         ${coatNext}
       </button>`
-      : `<div class="empty small">手洗い洗車でコーティングを記録すると、ここに出ます。</div>`}
+      : `<div class="empty small">手洗いか洗車機でコーティングを記録すると、ここに出ます。</div>`}
 
     <h3 class="section-title">洗車の記録</h3>
     ${rs.length ? `<div class="list">${rs.map(washRow).join('')}</div>`
@@ -135,9 +138,9 @@ function openWashForm(rec) {
         <label class="field"><span>金額（円）</span><input name="cost" inputmode="numeric" value="${esc(r.cost ?? '')}"></label>
       </div>
       <label class="field"><span>場所・店舗</span><input name="shop" value="${esc(r.shop)}" placeholder="例：自宅、○○洗車場"></label>
-      <div id="hand-wash" class="sub-form" ${cat === '手洗い' ? '' : 'hidden'}>
+      <div id="hand-wash" class="sub-form" ${productsShown(cat) ? '' : 'hidden'}>
         ${PRODUCT_GROUPS.map(g => `
-          <div class="prod-group" data-group="${g.key}">
+          <div class="prod-group" data-group="${g.key}" ${groupShown(g, cat) ? '' : 'hidden'}>
             <div class="prod-head">${g.label}</div>
             <div class="prod-list">${lists[g.key].map(v => productInput(g, v)).join('')}</div>
             <button type="button" class="link add-prod" data-prod-add="${g.key}">＋ ${g.label}を追加</button>
@@ -151,7 +154,10 @@ function openWashForm(rec) {
     </form>`, sheet => {
     const form = $('#sheet-form', sheet);
     form.addEventListener('change', e => {
-      if (e.target.name === 'category') $('#hand-wash', sheet).hidden = e.target.value !== '手洗い';
+      if (e.target.name !== 'category') return;
+      const c = e.target.value;
+      $('#hand-wash', sheet).hidden = !productsShown(c);
+      for (const g of PRODUCT_GROUPS) $(`.prod-group[data-group=${g.key}]`, sheet).hidden = !groupShown(g, c);
     });
     form.addEventListener('click', e => {
       const add = e.target.closest('[data-prod-add]');
@@ -173,8 +179,8 @@ function openWashForm(rec) {
       e.preventDefault();
       const f = new FormData(form);
       const category = f.get('category') || '手洗い';
-      const hand = category === '手洗い';
-      const pick = key => (hand ? f.getAll(key).map(s => s.trim()).filter(Boolean) : []);
+      const pick = key => (groupShown(PRODUCT_GROUPS.find(g => g.key === key), category)
+        ? f.getAll(key).map(s => s.trim()).filter(Boolean) : []);
       const coatings = pick('coatings');
       const record = {
         id: rec?.id || DB.uid(),
@@ -188,7 +194,7 @@ function openWashForm(rec) {
         shampoos: pick('shampoos'),
         preps: pick('preps'),
         coatings,
-        durationMonths: hand && coatings.length ? num(f.get('durationMonths')) : null,
+        durationMonths: coatings.length ? num(f.get('durationMonths')) : null,
         memo: f.get('memo').trim(),
         createdAt: rec?.createdAt || Date.now(),
         updatedAt: Date.now(),
