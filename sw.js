@@ -1,9 +1,9 @@
 // アプリ本体をキャッシュして、電波がなくても開けるようにする。
 // ファイルを更新したら VERSION を上げる。
-const VERSION = 'v0.5.5'; // app.js の APP_VERSION と合わせる
+const VERSION = 'v0.6.0'; // app.js の APP_VERSION と合わせる
 const CACHE = 'car-viewer-' + VERSION;
 const ASSETS = [
-  './', 'index.html', 'style.css', 'db.js', 'records.js', 'tires.js', 'wash.js', 'app.js', 'manifest.webmanifest',
+  './', 'index.html', 'style.css', 'db.js', 'records.js', 'tires.js', 'wash.js', 'ocr.js', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];
 
@@ -22,7 +22,10 @@ self.addEventListener('activate', e => {
 // ネットワーク優先、つながらなければキャッシュ。
 // GitHub Pages は10分間ブラウザにキャッシュさせるため、cache: 'no-cache' で毎回サーバーに新しい版があるか確かめる
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  // レシート読み取り用の大きなファイルはキャッシュしない（ブラウザと Tesseract.js 自身が保存する）
+  if (url.pathname.includes('/vendor/')) return;
   e.respondWith(
     fetch(e.request, { cache: 'no-cache' })
       .then(res => {

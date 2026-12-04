@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 'v0.5.5'; // sw.js の VERSION と合わせる
+const APP_VERSION = 'v0.6.0'; // sw.js の VERSION と合わせる
 
 /* ---------- 定数と小さな道具 ---------- */
 const FUEL_TYPES = ['レギュラー', 'ハイオク', '軽油'];
@@ -574,6 +574,10 @@ function openFuelForm(rec) {
   openSheet(`
     ${sheetHeader(isNew ? '給油を記録' : '給油記録')}
     <form id="sheet-form" class="form" autocomplete="off">
+      ${isNew ? `<div class="receipt">
+        <label class="btn wide receipt-btn">📷 レシートから読み取る<input type="file" accept="image/*" id="receipt-input" hidden></label>
+        <p class="hint" id="receipt-status" hidden></p>
+      </div>` : ''}
       <div class="field-row">
         <label class="field"><span>日付</span><input name="date" type="date" required value="${esc(r.date)}"></label>
         <label class="field"><span>走行距離（km）</span><input name="odometer" inputmode="numeric" required value="${esc(r.odometer ?? '')}" placeholder="${odoHint ? Math.round(odoHint) : ''}"></label>
@@ -617,6 +621,55 @@ function openFuelForm(rec) {
         recalc();
       });
     }
+
+    // レシートの写真から読み取る（iPhoneの中で処理）
+    const receipt = $('#receipt-input', sheet);
+    if (receipt) receipt.addEventListener('change', async () => {
+      const file = receipt.files[0];
+      receipt.value = '';
+      if (!file) return;
+      const status = $('#receipt-status', sheet);
+      const say = msg => { status.textContent = msg; status.hidden = false; };
+      const btn = receipt.closest('.receipt-btn');
+      btn.classList.add('busy');
+      say('読み取りの準備中…（初めてのときは読み取り用のデータをダウンロードするので少しかかります）');
+      try {
+        const text = await readReceiptText(file, m => {
+          if (m.status === 'recognizing text') say(`読み取り中… ${Math.round((m.progress || 0) * 100)}%`);
+        });
+        const got = parseFuelReceipt(text);
+        const filled = [];
+        const put = (el, v, label) => { el.value = v; el.classList.add('ocr-filled'); filled.push(label); };
+        if (got.date) put(form.date, got.date, '日付');
+        // 金額・単価・量：読めたものを入れ、2つだけなら残りを計算する
+        const found = [];
+        if (got.cost != null) { put(C, got.cost, '金額'); found.push('cost'); }
+        if (got.unitPrice != null) { put(U, got.unitPrice, '単価'); found.push('unitPrice'); }
+        if (got.liters != null) { put(L, got.liters.toFixed(2), '給油量'); found.push('liters'); }
+        if (found.length) {
+          touched.length = 0;
+          touched.push(...found);
+          if (found.length === 2) {
+            recalc();
+            const calc = ['cost', 'unitPrice', 'liters'].find(k => !found.includes(k));
+            fields[calc].classList.add('ocr-filled');
+          }
+        }
+        if (got.fuelType) put(form.fuelType, got.fuelType, '油種');
+        if (got.station) put(form.station, got.station, 'スタンド');
+        if (!filled.length) {
+          say('うまく読み取れませんでした。明るいところでレシートをまっすぐ撮り直すか、手で入れてください。');
+        } else {
+          say(`読み取った項目：${filled.join('・')}（黄色の欄）。違っていたら直してください。${got.costMismatch ? '金額と「単価×給油量」が合わないので、特によく確かめてください。' : ''}走行距離はメーターの数字を入れてください。`);
+        }
+      } catch (err) {
+        console.error(err);
+        say('読み取りに失敗しました。初めて使うときは電波のあるところで試してください。');
+      } finally {
+        btn.classList.remove('busy');
+      }
+    });
+    form.addEventListener('input', e => e.target.classList.remove('ocr-filled'));
 
     form.addEventListener('submit', async e => {
       e.preventDefault();

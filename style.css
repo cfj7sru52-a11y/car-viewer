@@ -323,3 +323,9 @@ main {
 .add-prod { align-self: flex-start; min-height: 36px; padding: 4px 0; font-weight: 600; }
 .tab span { white-space: nowrap; }
 .prod-group[hidden] { display: none; }
+
+/* レシート読み取り */
+.receipt { display: flex; flex-direction: column; gap: 6px; }
+.receipt-btn.busy { opacity: .5; pointer-events: none; }
+.ocr-filled { background: #fff6cc !important; }
+@media (prefers-color-scheme: dark) { .ocr-filled { background: #3d3510 !important; } }
