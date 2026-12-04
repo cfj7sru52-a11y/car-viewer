@@ -711,7 +711,10 @@ document.addEventListener('click', async e => {
     else if (r?.type === 'tire') openTireRecord(r);
     else if (r) openRecordForm(r.type, r);
   } else if (action === 'delete-record') {
-    if (!confirm('この記録を削除しますか？')) return;
+    // タイヤセットを消すときは、そのセットの履き替え・点検の記録も一緒に消す
+    const related = state.records.filter(x => x.setId && x.setId === el.dataset.id);
+    if (!confirm(related.length ? `このタイヤセットと、履き替え・点検の記録 ${related.length} 件を削除しますか？` : 'この記録を削除しますか？')) return;
+    for (const x of related) await DB.delete('records', x.id);
     await DB.delete('records', el.dataset.id);
     await load();
     closeSheet();
