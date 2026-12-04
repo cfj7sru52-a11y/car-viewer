@@ -6,10 +6,10 @@ const RECORD_TYPES = {
   fuel: { label: '給油', icon: '⛽' },
   maintenance: {
     label: '整備・車検', icon: '🔧',
-    categories: ['車検', '法定点検', 'オイル交換', 'オイルエレメント交換', '部品交換', '修理', 'その他'],
+    categories: ['車検', '法定点検', 'オイル交換', 'オイルエレメント交換', 'ワイパーゴム交換', '部品交換', '修理', 'その他'],
     fields: [
       { name: 'content', label: '作業内容', type: 'text', placeholder: '例：エンジンオイル 0W-20 4L' },
-      { name: 'shop', label: '店舗', type: 'text', placeholder: '例：○○ディーラー' },
+      { name: 'shop', label: '店舗・作業した人', type: 'text', placeholder: '例：○○ディーラー、自分で' },
       { name: 'nextDate', label: '次回予定日', type: 'date', half: true },
       { name: 'nextOdometer', label: '次回予定距離（km）', type: 'number', half: true },
     ],
@@ -58,6 +58,8 @@ const TYPE_ORDER = ['fuel', 'maintenance', 'insurance', 'wash', 'tire', 'other']
 
 // 次回の目安（入力がないときの自動提案）
 const OIL_INTERVAL_KM = 5000;
+const WIPER = 'ワイパーゴム交換'; // 自分で交換することが多いので、店舗に「自分で」を入れ、走行距離は任意
+const WIPER_MONTHS = 12;
 
 function addMonths(dateStr, months) {
   const [y, m, d] = dateStr.split('-').map(Number);
@@ -205,10 +207,16 @@ function openRecordForm(type, rec) {
     };
     const suggest = () => {
       const cat = form.category.value;
-      if (!(type === 'maintenance' && cat === '車検')) clearAuto('nextDate');
+      const wiper = type === 'maintenance' && cat === WIPER;
+      if (!(type === 'maintenance' && cat === '車検') && !wiper) clearAuto('nextDate');
+      if (!wiper) clearAuto('shop');
       let msg = '';
       if (type === 'maintenance' && cat === 'オイル交換') {
         msg = `次回の距離が空欄なら、${OIL_INTERVAL_KM.toLocaleString('ja-JP')}km後を目安として予定に出します。`;
+      } else if (wiper) {
+        autoFill('shop', '自分で');
+        msg = '走行距離は空欄でも保存できます。';
+        if (form.date.value && autoFill('nextDate', addMonths(form.date.value, WIPER_MONTHS))) msg = `ワイパーゴムは1年ごとの交換が目安なので、次回予定日に1年後を入れました。${msg}`;
       } else if (type === 'maintenance' && cat === '車検' && form.date.value) {
         if (autoFill('nextDate', addMonths(form.date.value, 24))) msg = '次回予定日に2年後を入れました。車検証の満了日に合わせて直してください。';
       } else if (type === 'insurance' && form.startDate.value) {
@@ -226,7 +234,7 @@ function openRecordForm(type, rec) {
       e.preventDefault();
       const f = new FormData(form);
       const odometer = num(f.get('odometer'));
-      if (!t.odometerOptional && odometer == null) {
+      if (!t.odometerOptional && odometer == null && f.get('category') !== WIPER) {
         toast('走行距離を入れてください');
         return;
       }
