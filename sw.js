@@ -1,6 +1,6 @@
 // アプリ本体をキャッシュして、電波がなくても開けるようにする。
 // ファイルを更新したら VERSION を上げる。
-const VERSION = 'v0.6.0'; // app.js の APP_VERSION と合わせる
+const VERSION = 'v1.0.0'; // app.js の APP_VERSION と合わせる
 const CACHE = 'car-viewer-' + VERSION;
 const ASSETS = [
   './', 'index.html', 'style.css', 'db.js', 'records.js', 'tires.js', 'wash.js', 'ocr.js', 'app.js', 'manifest.webmanifest',
@@ -8,7 +8,7 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -29,8 +29,11 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     fetch(e.request, { cache: 'no-cache' })
       .then(res => {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(e.request, copy));
+        // 正常に取れたものだけ保存する（一時的なエラーのページで、保存済みのアプリを上書きしない）
+        if (res.ok) {
+          const copy = res.clone();
+          e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, copy)));
+        }
         return res;
       })
       .catch(() => caches.match(e.request, { ignoreSearch: true }))

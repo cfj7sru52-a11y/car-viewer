@@ -80,9 +80,9 @@ function renderWash() {
     </div>
 
     <h3 class="section-title">最後のコーティング</h3>
-    ${coat ? `<button class="card coat-card" data-action="edit-record" data-id="${coat.id}">
+    ${coat ? `<button class="card coat-card" data-action="edit-record" data-id="${esc(coat.id)}">
         <div class="row-title">${esc(coatingsOf(coat).join('、'))}</div>
-        <div class="row-sub">${esc(dateJa(coat.date))}（${daysAgo(coat.date)}）${coat.durationMonths ? ` · 持続の目安 ${coat.durationMonths}か月` : ''}</div>
+        <div class="row-sub">${esc(dateJa(coat.date))}（${daysAgo(coat.date)}）${coat.durationMonths ? ` · 持続の目安 ${esc(coat.durationMonths)}か月` : ''}</div>
         ${coatNext}
       </button>`
       : `<div class="empty small">手洗いか洗車機でコーティングを記録すると、ここに出ます。</div>`}
@@ -99,7 +99,7 @@ function washRow(r) {
   }).join('');
   const icon = washCategory(r) === '手洗い' ? '🧽' : washCategory(r) === '洗車機' ? '🚿' : '🫧';
   return `
-    <button class="row wash-row" data-action="edit-record" data-id="${r.id}">
+    <button class="row wash-row" data-action="edit-record" data-id="${esc(r.id)}">
       <span class="row-icon">${icon}</span>
       <span class="row-main">
         <span class="row-title">${esc(describeWash(r).title)}</span>
@@ -150,7 +150,7 @@ function openWashForm(rec) {
         <p class="hint">入れておくと、ホームの「これからの予定」に塗り直しの目安が出ます。</p>
       </div>
       <label class="field"><span>メモ</span><textarea name="memo" rows="2">${esc(r.memo)}</textarea></label>
-      ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-record" data-id="${rec.id}">この記録を削除</button>`}
+      ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-record" data-id="${esc(rec.id)}">この記録を削除</button>`}
     </form>`, sheet => {
     const form = $('#sheet-form', sheet);
     form.addEventListener('change', e => {
