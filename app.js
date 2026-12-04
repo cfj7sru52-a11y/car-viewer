@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 'v0.5.4'; // sw.js の VERSION と合わせる
+const APP_VERSION = 'v0.5.5'; // sw.js の VERSION と合わせる
 
 /* ---------- 定数と小さな道具 ---------- */
 const FUEL_TYPES = ['レギュラー', 'ハイオク', '軽油'];
@@ -455,6 +455,14 @@ function sheetHeader(title, saveLabel = '保存') {
   </div>`;
 }
 
+const WIPER_POSITIONS = [
+  { key: 'driver', label: '運転席側', placeholder: '例：650mm、品番 ○○' },
+  { key: 'passenger', label: '助手席側', placeholder: '例：400mm' },
+  { key: 'rear', label: 'リア', placeholder: '例：300mm（なければ空欄）' },
+];
+// 車両情報に入れた適合ワイパーゴム（入っているものだけ）
+const wiperSummary = v => WIPER_POSITIONS.filter(w => v?.wipers?.[w.key]).map(w => `${w.label} ${v.wipers[w.key]}`);
+
 // vehicle を渡すと編集、渡さないと新規登録
 function openVehicleForm(vehicle) {
   const v = vehicle || {};
@@ -487,6 +495,11 @@ function openVehicleForm(vehicle) {
       <p class="hint">タイヤのローテーション順が、駆動方式に合わせて自動で切り替わります。</p>
       <label class="field"><span>車検の満了日</span><input name="shakenExpiry" type="date" value="${esc(v.shakenExpiry)}"></label>
       <p class="hint">車検証の「有効期間の満了する日」です。ホームの「これからの予定」に出ます。車検を記録すると、そちらの次回予定日が優先されます。</p>
+      <div class="sub-form">
+        <div class="prod-head">適合ワイパーゴム</div>
+        ${WIPER_POSITIONS.map(w => `<label class="field"><span>${w.label}</span><input name="wiper-${w.key}" value="${esc(v.wipers?.[w.key])}" placeholder="${w.placeholder}"></label>`).join('')}
+        <p class="hint">品番や長さを入れておくと、ワイパーゴム交換を記録するときに表示されます。</p>
+      </div>
       ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-vehicle" data-id="${v.id}">この車と記録を削除</button>`}
     </form>`, sheet => {
     let photo = v.photo || null;
@@ -512,6 +525,7 @@ function openVehicleForm(vehicle) {
         fuelType: f.get('fuelType'),
         shakenExpiry: f.get('shakenExpiry') || '',
         drive: f.get('drive') || 'FF',
+        wipers: Object.fromEntries(WIPER_POSITIONS.map(w => [w.key, f.get(`wiper-${w.key}`).trim()])),
         photo,
         createdAt: v.createdAt || Date.now(),
       };

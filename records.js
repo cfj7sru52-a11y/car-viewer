@@ -215,7 +215,8 @@ function openRecordForm(type, rec) {
         msg = `次回の距離が空欄なら、${OIL_INTERVAL_KM.toLocaleString('ja-JP')}km後を目安として予定に出します。`;
       } else if (wiper) {
         autoFill('shop', '自分で');
-        msg = '走行距離は空欄でも保存できます。';
+        const fit = wiperSummary(state.vehicle);
+        msg = (fit.length ? `適合：${fit.join(' / ')}。` : '車両情報に適合ワイパーゴムを入れておくと、ここに出ます。') + '走行距離は空欄でも保存できます。';
         if (form.date.value && autoFill('nextDate', addMonths(form.date.value, WIPER_MONTHS))) msg = `ワイパーゴムは1年ごとの交換が目安なので、次回予定日に1年後を入れました。${msg}`;
       } else if (type === 'maintenance' && cat === '車検' && form.date.value) {
         if (autoFill('nextDate', addMonths(form.date.value, 24))) msg = '次回予定日に2年後を入れました。車検証の満了日に合わせて直してください。';
