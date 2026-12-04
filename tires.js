@@ -292,7 +292,7 @@ function openTireSetForm(rec) {
       <label class="switch-row"><span>方向性タイヤ</span><input type="checkbox" name="directional" ${r.directional ? 'checked' : ''}><span class="switch"></span></label>
       <p class="hint">タイヤの側面に回転方向の矢印（ROTATION）があるものです。オンなら前後だけ入れ替え、オフなら車の駆動方式（車両情報で設定）に合わせて前後左右を入れ替えます。</p>
       ${isNew ? `<label class="switch-row"><span>今このタイヤを付けている</span><input type="checkbox" name="mountedNow"><span class="switch"></span></label>
-        <div id="mount-now" hidden>
+        <div id="mount-now" class="sub-form" hidden>
           <label class="field"><span>今の走行距離（km）</span><input name="mountOdometer" inputmode="numeric" value="${odoHint ? Math.round(odoHint) : ''}"></label>
           <p class="hint">今日の時点で、1〜4番を左前・右前・左後・右後に付けているとして記録します。${mountedSetId() ? 'いま付いていることになっているタイヤは外したことになります。' : ''}</p>
         </div>`

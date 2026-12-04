@@ -293,3 +293,7 @@ main {
 .set-history { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
 .set-history summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 14px; padding: 4px 0; }
 .set-history .list { box-shadow: none; border: 1px solid var(--line); margin-top: 6px; }
+
+/* フォーム内のまとまり（.form と同じ間隔で並べる） */
+.sub-form { display: flex; flex-direction: column; gap: 12px; }
+.sub-form[hidden] { display: none; }
