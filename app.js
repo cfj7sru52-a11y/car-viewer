@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 'v0.5.2'; // sw.js の VERSION と合わせる
+const APP_VERSION = 'v0.5.3'; // sw.js の VERSION と合わせる
 
 /* ---------- 定数と小さな道具 ---------- */
 const FUEL_TYPES = ['レギュラー', 'ハイオク', '軽油'];
@@ -722,7 +722,6 @@ document.addEventListener('click', async e => {
   else if (action === 'wash-new') openWashForm();
   else if (action === 'tire-set-new') openTireSetForm();
   else if (action === 'tire-swap') openTireSwapForm(el.dataset.id);
-  else if (action === 'tire-check') openTireCheckForm(el.dataset.id);
   else if (action === 'filter') { state.filter = el.dataset.type; render(); }
   else if (action === 'stats-period') { state.statsPeriod = el.dataset.period; render(); }
   else if (action === 'pick-vehicle') openVehiclePicker();

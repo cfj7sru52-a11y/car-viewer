@@ -6,8 +6,8 @@
  * - category '購入'    … タイヤセット1組（夏タイヤ／スタッドレス）。この記録の id がセットの id
  *                         season, brand, size, directional（方向性タイヤ）, retired
  * - category '履き替え' … そのセットを車に付けた記録。setId と positions（タイヤ番号→位置）
- *                         同じセットを付け直せばローテーションだけの記録になる
- * - category '点検'    … 溝の深さなど。setId, treadDepth
+ *                         ローテーションは夏⇔スタッドレスの履き替えのときだけ（装着中のセットだけを回すことはしない）
+ * - category '点検'    … 溝の深さ（以前の形式。今は新しく記録しないが、残っている記録は表示・編集できる）
  * タイヤ番号 1〜4 は、初めて付けたときの 左前・右前・左後・右後。
  */
 
@@ -80,11 +80,6 @@ function setDistance(setId) {
   return total + (set?.initialKm || 0);
 }
 
-function latestCheck(setId) {
-  return tireRecs().filter(r => r.category === '点検' && r.setId === setId && r.treadDepth != null)
-    .sort((a, b) => b.date.localeCompare(a.date))[0] || null;
-}
-
 function ageText(dateStr) {
   const [y, m] = dateStr.split('-').map(Number);
   const n = new Date();
@@ -100,15 +95,10 @@ function wearStatus(set) {
   const s = SEASONS[set.season] || SEASONS.summer;
   const years = ageYears(set.date);
   const dist = setDistance(set.id);
-  const check = latestCheck(set.id);
   const items = [
     { label: '使用年数', value: ageText(set.date), ratio: years / s.years, limit: `${s.years}年` },
     { label: 'このタイヤでの走行', value: km(dist), ratio: dist / s.km, limit: `${s.km.toLocaleString('ja-JP')} km` },
   ];
-  if (check) {
-    const used = (s.treadNew - check.treadDepth) / (s.treadNew - s.treadWarn);
-    items.push({ label: '溝の深さ', value: `${check.treadDepth} mm`, ratio: Math.max(0, used), limit: `${s.treadWarn} mm`, sub: `${check.date.replaceAll('-', '/')} 点検` });
-  }
   const worst = Math.max(...items.map(i => i.ratio));
   return { items, worst, dist };
 }
@@ -173,7 +163,7 @@ function diagramPair(set, mounted) {
   return `<div class="diagram-pair">
       ${carSvg(last, set.season, mounted ? '今の位置' : '前回の位置')}
       <div class="pair-arrow">→</div>
-      ${carSvg(next, set.season, '次回の位置')}
+      ${carSvg(next, set.season, '次に付ける位置')}
     </div>
     <ul class="move-list">${moveList(last, next)}</ul>
     <p class="note">ローテーション：${esc(pattern.label)}</p>`;
@@ -219,8 +209,7 @@ function renderTires() {
       </div>
       ${setHistory(set)}
       <div class="btn-row">
-        <button class="btn ${mounted ? '' : 'primary'}" data-action="tire-swap" data-id="${set.id}">${mounted ? 'ローテーションだけ記録' : 'このタイヤに履き替え'}</button>
-        <button class="btn" data-action="tire-check" data-id="${set.id}">溝を記録</button>
+        ${mounted ? '' : `<button class="btn primary" data-action="tire-swap" data-id="${set.id}">このタイヤに履き替え</button>`}
         <button class="btn" data-action="edit-record" data-id="${set.id}">編集</button>
       </div>
     </div>`;
@@ -231,7 +220,7 @@ function renderTires() {
   return `
     ${cards}
     <button class="btn wide" data-action="tire-set-new">＋ タイヤセットを追加</button>
-    <p class="note">買い替えの目安は一般的な値です（夏タイヤ：5年・40,000km・溝4mm、スタッドレス：4年・25,000km・溝5mm）。走行距離は、そのタイヤを付けていた間だけを数えます。</p>
+    <p class="note">買い替えの目安は一般的な値です（夏タイヤ：5年・40,000km、スタッドレス：4年・25,000km）。走行距離は、そのタイヤを付けていた間だけを数えます。</p>
     ${retired.length ? `<h3 class="section-title">使い終わったタイヤ</h3>
       <div class="list">${retired.map(s => `<button class="row" data-action="edit-record" data-id="${s.id}">
         ${tireIcon(s)}
@@ -342,8 +331,9 @@ function openTireSetForm(rec) {
 }
 
 function openTireSwapForm(setId, rec) {
-  const sets = tireSets().filter(s => !s.retired || s.id === rec?.setId);
   const mountedId = mountedSetId();
+  // 付け替え先は今付いていないセットだけ（装着中のセットだけを回すことはしない）
+  const sets = tireSets().filter(s => s.id === rec?.setId || (!rec && !s.retired && s.id !== mountedId));
   let chosen = rec?.setId || setId || (sets.find(s => s.id !== mountedId) || sets[0])?.id;
   const isNew = !rec;
   const odoHint = currentOdometer();
@@ -351,7 +341,7 @@ function openTireSwapForm(setId, rec) {
     ${sheetHeader(isNew ? 'タイヤの履き替え' : '履き替えの記録')}
     <form id="sheet-form" class="form" autocomplete="off">
       <div class="chips" role="radiogroup" aria-label="付けるタイヤ">
-        ${sets.map(s => `<label class="chip"><input type="radio" name="setId" value="${s.id}" ${s.id === chosen ? 'checked' : ''}><span>${esc(setName(s))}${s.id === mountedId && isNew ? '（今付いている）' : ''}</span></label>`).join('')}
+        ${sets.map(s => `<label class="chip"><input type="radio" name="setId" value="${s.id}" ${s.id === chosen ? 'checked' : ''}><span>${esc(setName(s))}</span></label>`).join('')}
       </div>
       <div class="field-row">
         <label class="field"><span>日付</span><input name="date" type="date" required value="${esc(rec?.date || todayStr())}"></label>
