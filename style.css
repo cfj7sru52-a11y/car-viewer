@@ -284,3 +284,12 @@ main {
 .btn-row .btn { flex: 1 1 auto; min-height: 40px; padding: 0 12px; font-size: 14px; }
 .btn.wide { width: 100%; margin: 4px 0 8px; }
 .diagram-pair.single .car-fig { flex-basis: 150px; }
+
+/* v0.4.3 夏／スタッドレスの見分け */
+.tire-card { border-left: 6px solid transparent; }
+.tire-card.summer { border-left-color: var(--summer); }
+.tire-card.winter { border-left-color: var(--winter); }
+.row-icon.season { width: 36px; height: 36px; font-size: 15px; }
+.set-history { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.set-history summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 14px; padding: 4px 0; }
+.set-history .list { box-shadow: none; border: 1px solid var(--line); margin-top: 6px; }

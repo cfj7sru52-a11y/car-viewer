@@ -76,7 +76,8 @@ function setDistance(setId) {
     const end = i + 1 < ev.length ? ev[i + 1].odometer : now;
     if (end != null && end > ev[i].odometer) total += end - ev[i].odometer;
   }
-  return total;
+  const set = state.records.find(r => r.id === setId);
+  return total + (set?.initialKm || 0);
 }
 
 function latestCheck(setId) {
@@ -195,7 +196,7 @@ function renderTires() {
   const cards = active.map(set => {
     const mounted = set.id === mountedId;
     const w = wearStatus(set);
-    return `<div class="card tire-card">
+    return `<div class="card tire-card ${set.season}">
       <div class="tire-head">
         <span class="season ${set.season}">${SEASONS[set.season].short}</span>
         <div class="tire-title">
@@ -216,6 +217,7 @@ function renderTires() {
           </div>`;
         }).join('')}
       </div>
+      ${setHistory(set)}
       <div class="btn-row">
         <button class="btn ${mounted ? '' : 'primary'}" data-action="tire-swap" data-id="${set.id}">${mounted ? 'ローテーションだけ記録' : 'このタイヤに履き替え'}</button>
         <button class="btn" data-action="tire-check" data-id="${set.id}">溝を記録</button>
@@ -224,7 +226,7 @@ function renderTires() {
     </div>`;
   }).join('');
 
-  const history = tireRecs().slice().sort(byDateDesc);
+  const others = tireRecs().filter(r => !tireSetOf(r)).sort(byDateDesc);
   const eco = computeEconomy();
   return `
     ${cards}
@@ -232,11 +234,21 @@ function renderTires() {
     <p class="note">買い替えの目安は一般的な値です（夏タイヤ：5年・40,000km・溝4mm、スタッドレス：4年・25,000km・溝5mm）。走行距離は、そのタイヤを付けていた間だけを数えます。</p>
     ${retired.length ? `<h3 class="section-title">使い終わったタイヤ</h3>
       <div class="list">${retired.map(s => `<button class="row" data-action="edit-record" data-id="${s.id}">
-        <span class="row-icon">🛞</span>
+        ${tireIcon(s)}
         <span class="row-main"><span class="row-title">${esc(setName(s))}</span><span class="row-sub">${esc(`${dateJa(s.date)}購入 · ${km(setDistance(s.id))} 走行`)}</span></span>
       </button>`).join('')}</div>` : ''}
-    <h3 class="section-title">タイヤの記録</h3>
-    <div class="list">${history.map(r => recordRow(r, eco)).join('')}</div>`;
+    ${others.length ? `<h3 class="section-title">セットに入っていないタイヤの記録</h3>
+      <div class="list">${others.map(r => recordRow(r, eco)).join('')}</div>` : ''}`;
+}
+
+// そのタイヤセットだけの記録（購入・履き替え・点検）
+function setHistory(set) {
+  const rs = tireRecs().filter(r => r.id === set.id || r.setId === set.id).sort(byDateDesc);
+  const eco = computeEconomy();
+  return `<details class="set-history">
+    <summary>このタイヤの記録（${rs.length}件）</summary>
+    <div class="list">${rs.map(r => recordRow(r, eco)).join('')}</div>
+  </details>`;
 }
 
 /* ---------- フォーム ---------- */
@@ -275,21 +287,30 @@ function openTireSetForm(rec) {
         <label class="field"><span>購入日</span><input name="date" type="date" required value="${esc(r.date)}"></label>
         <label class="field"><span>購入時の走行距離（km）</span><input name="odometer" inputmode="numeric" value="${esc(r.odometer ?? '')}" placeholder="${odoHint ? Math.round(odoHint) : ''}"></label>
       </div>
-      <label class="field"><span>金額（円）</span><input name="cost" inputmode="numeric" value="${esc(r.cost ?? '')}"></label>
+      <div class="field-row">
+        <label class="field"><span>金額（円）</span><input name="cost" inputmode="numeric" value="${esc(r.cost ?? '')}"></label>
+        <label class="field"><span>記録前に走った距離（km）</span><input name="initialKm" inputmode="numeric" value="${esc(r.initialKm ?? '')}" placeholder="わからなければ空欄"></label>
+      </div>
+      <p class="hint">「記録前に走った距離」は、このアプリで記録を始める前に、このタイヤで走った距離です。購入後の走行距離に足されます。</p>
       <label class="switch-row"><span>方向性タイヤ</span><input type="checkbox" name="directional" ${r.directional ? 'checked' : ''}><span class="switch"></span></label>
       <p class="hint">タイヤの側面に回転方向の矢印（ROTATION）があるものです。オンなら前後だけ入れ替え、オフなら車の駆動方式（車両情報で設定）に合わせて前後左右を入れ替えます。</p>
-      ${isNew ? `<label class="switch-row"><span>今このタイヤを付けている</span><input type="checkbox" name="mountedNow" ${mountedSetId() ? '' : 'checked'}><span class="switch"></span></label>
-        <p class="hint">オンにすると、購入日に1〜4番を左前・右前・左後・右後に付けたとして記録します。</p>`
+      ${isNew ? `<label class="switch-row"><span>今このタイヤを付けている</span><input type="checkbox" name="mountedNow"><span class="switch"></span></label>
+        <div id="mount-now" hidden>
+          <label class="field"><span>今の走行距離（km）</span><input name="mountOdometer" inputmode="numeric" value="${odoHint ? Math.round(odoHint) : ''}"></label>
+          <p class="hint">今日の時点で、1〜4番を左前・右前・左後・右後に付けているとして記録します。${mountedSetId() ? 'いま付いていることになっているタイヤは外したことになります。' : ''}</p>
+        </div>`
       : `<label class="switch-row"><span>使い終わった（廃棄・売却）</span><input type="checkbox" name="retired" ${r.retired ? 'checked' : ''}><span class="switch"></span></label>`}
       <label class="field"><span>メモ</span><textarea name="memo" rows="2">${esc(r.memo)}</textarea></label>
       ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-record" data-id="${rec.id}">このタイヤセットを削除</button>`}
     </form>`, sheet => {
     const form = $('#sheet-form', sheet);
+    if (isNew) form.mountedNow.addEventListener('change', () => { $('#mount-now', sheet).hidden = !form.mountedNow.checked; });
     form.addEventListener('submit', async e => {
       e.preventDefault();
       const f = new FormData(form);
       const record = {
         ...(rec || {}),
+        initialKm: num(f.get('initialKm')),
         id: rec?.id || DB.uid(),
         vehicleId: state.vehicle.id,
         type: 'tire',
@@ -307,11 +328,15 @@ function openTireSetForm(rec) {
         updatedAt: Date.now(),
       };
       if (isNew && f.get('mountedNow') === 'on') {
-        const odo = record.odometer ?? currentOdometer();
-        if (odo == null) { toast('付けている場合は、購入時の走行距離を入れてください'); return; }
+        // 「今付けている」は今日・今の走行距離で付けたことにする（購入日で記録すると、
+        // もう一方のタイヤの履き替えより前に並び、装着中が正しく切り替わらないため）
+        const odo = num(f.get('mountOdometer'));
+        if (odo == null) { toast('今の走行距離を入れてください'); return; }
+        const last = mountEvents().slice(-1)[0];
+        if (last && last.odometer > odo) { toast(`今の走行距離は、前回の履き替え（${km(last.odometer)}）より大きくしてください`); return; }
         await DB.put('records', {
           id: DB.uid(), vehicleId: state.vehicle.id, type: 'tire', category: '履き替え',
-          setId: record.id, date: record.date, odometer: odo, cost: null,
+          setId: record.id, date: todayStr(), odometer: odo, cost: null,
           positions: { ...INITIAL_POSITIONS }, rotated: false, memo: '',
           createdAt: Date.now() + 1, updatedAt: Date.now(),
         });
@@ -429,10 +454,22 @@ function openTireRecord(r) {
   else openRecordForm('tire', r); // 以前の形式の記録
 }
 
+function tireSetOf(r) {
+  return r.category === '購入' ? r : r.setId ? state.records.find(x => x.id === r.setId) : null;
+}
+
+// 一覧の見出しは、どのタイヤ（夏／スタッドレス）の記録かが先頭でわかるようにする
 function describeTire(r) {
-  const set = r.setId ? state.records.find(x => x.id === r.setId) : null;
-  if (r.category === '購入') return { title: `タイヤ購入 ${setName(r)}`, extra: [r.size, r.directional && '方向性'] };
-  if (r.category === '履き替え') return { title: `タイヤ履き替え${r.rotated ? '＋ローテーション' : ''}`, extra: [set && setName(set), r.shop] };
-  if (r.category === '点検') return { title: 'タイヤ点検', extra: [set && setName(set), `溝 ${r.treadDepth}mm`] };
+  const set = tireSetOf(r);
+  const name = set ? setName(set) : 'タイヤ';
+  if (r.category === '購入') return { title: `${name} 購入`, extra: [r.size, r.directional && '方向性'] };
+  if (r.category === '履き替え') return { title: `${name} に履き替え`, extra: [r.rotated && 'ローテーション', r.shop] };
+  if (r.category === '点検') return { title: `${name} 点検`, extra: [`溝 ${r.treadDepth}mm`] };
   return null;
+}
+
+function tireIcon(r) {
+  const set = tireSetOf(r);
+  if (!set) return '<span class="row-icon">🛞</span>';
+  return `<span class="row-icon season ${set.season}">${SEASONS[set.season]?.short || ''}</span>`;
 }

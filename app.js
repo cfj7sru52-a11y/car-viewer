@@ -217,7 +217,7 @@ function recordRow(r, eco) {
   }
   return `
     <button class="row" data-action="edit-record" data-id="${r.id}">
-      <span class="row-icon">${t.icon}</span>
+      ${r.type === 'tire' ? tireIcon(r) : `<span class="row-icon">${t.icon}</span>`}
       <span class="row-main">
         <span class="row-title">${esc(title)}</span>
         <span class="row-sub">${esc([dateJa(r.date), ...sub].join(' · '))}</span>
