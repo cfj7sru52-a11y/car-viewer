@@ -1,5 +1,7 @@
 'use strict';
 
+const APP_VERSION = 'v0.4.7'; // sw.js の VERSION と合わせる
+
 /* ---------- 定数と小さな道具 ---------- */
 const FUEL_TYPES = ['レギュラー', 'ハイオク', '軽油'];
 
@@ -398,7 +400,7 @@ function renderSettings() {
       </label>
     </div>
     <p class="note">記録はこのiPhoneの中だけに保存されます。ホーム画面に追加したアプリから使うと、データが消えにくくなります。機種変更の前にはバックアップを書き出してください。</p>
-    <p class="note center">Car Viewer v0.4</p>`;
+    <p class="note center">Car Viewer ${APP_VERSION}</p>`;
 }
 
 /* ---------- シート（入力画面） ---------- */
@@ -751,6 +753,18 @@ $('#vehicle-switch').addEventListener('click', openVehiclePicker);
   await load();
   render();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      // アプリに戻ってきたときにも新しい版があるか確かめる
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      });
+    }).catch(() => {});
+    // 新しい版に切り替わったら一度だけ読み込み直す（入力中のシートがあるときは次に開いたときに）
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloaded || !$('#sheet').hidden) return;
+      reloaded = true;
+      location.reload();
+    });
   }
 })();

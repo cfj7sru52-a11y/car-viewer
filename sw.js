@@ -1,6 +1,6 @@
 // アプリ本体をキャッシュして、電波がなくても開けるようにする。
 // ファイルを更新したら VERSION を上げる。
-const VERSION = 'v0.4.6';
+const VERSION = 'v0.4.7'; // app.js の APP_VERSION と合わせる
 const CACHE = 'car-viewer-' + VERSION;
 const ASSETS = [
   './', 'index.html', 'style.css', 'db.js', 'records.js', 'tires.js', 'app.js', 'manifest.webmanifest',
@@ -19,11 +19,12 @@ self.addEventListener('activate', e => {
   );
 });
 
-// ネットワーク優先、つながらなければキャッシュ
+// ネットワーク優先、つながらなければキャッシュ。
+// GitHub Pages は10分間ブラウザにキャッシュさせるため、cache: 'no-cache' で毎回サーバーに新しい版があるか確かめる
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'no-cache' })
       .then(res => {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(e.request, copy));
