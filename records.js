@@ -58,7 +58,6 @@ const TYPE_ORDER = ['fuel', 'maintenance', 'insurance', 'wash', 'tire', 'other']
 
 // 次回の目安（入力がないときの自動提案）
 const OIL_INTERVAL_KM = 5000;
-const ROTATION_INTERVAL_KM = 5000;
 
 function addMonths(dateStr, months) {
   const [y, m, d] = dateStr.split('-').map(Number);
@@ -80,7 +79,7 @@ function describeRecord(r) {
     case 'maintenance': return { title: head, extra: [r.content, r.shop] };
     case 'insurance': return { title: `${head}${r.company ? ' ' + r.company : ''}`, extra: [r.endDate && `満了 ${r.endDate.replaceAll('-', '/')}`] };
     case 'wash': return { title: head, extra: [r.coatingName, r.shop] };
-    case 'tire': return { title: `タイヤ ${head}`, extra: [r.brandSize, r.treadDepth != null && `溝 ${r.treadDepth}mm`] };
+    case 'tire': return describeTire(r) || { title: `タイヤ ${head}`, extra: [r.brandSize, r.treadDepth != null && `溝 ${r.treadDepth}mm`] };
     case 'other': return { title: head, extra: [r.content] };
     default: return { title: t.label, extra: [] };
   }
@@ -123,15 +122,14 @@ function computeUpcoming(records, vehicle, odoNow) {
       push(r, `${r.category}の満了`, r.endDate, null);
     } else if (r.type === 'wash' && r.category === 'コーティング' && r.durationMonths) {
       push(r, 'コーティングの塗り直し', addMonths(r.date, r.durationMonths), null, '目安');
-    } else if (r.type === 'tire' && r.category === 'ローテーション' && r.odometer) {
-      push(r, '次のタイヤローテーション', null, r.odometer + ROTATION_INTERVAL_KM, '目安');
     }
   }
   if (!hasShaken && vehicle?.shakenExpiry) {
     push(null, '車検の満了', vehicle.shakenExpiry, null, '車両情報');
   }
+  items.push(...tireAlerts());
   // 期限切れ → 近い順（日付と距離のうち先に来そうなほう。距離は1日50kmで換算）
-  const score = it => Math.min(it.days ?? Infinity, it.kmLeft != null ? it.kmLeft / 50 : Infinity);
+  const score = it => it.text ? 0 : Math.min(it.days ?? Infinity, it.kmLeft != null ? it.kmLeft / 50 : Infinity);
   items.sort((a, b) => (b.overdue - a.overdue) || score(a) - score(b));
   return items;
 }
@@ -213,8 +211,6 @@ function openRecordForm(type, rec) {
         msg = `次回の距離が空欄なら、${OIL_INTERVAL_KM.toLocaleString('ja-JP')}km後を目安として予定に出します。`;
       } else if (type === 'maintenance' && cat === '車検' && form.date.value) {
         if (autoFill('nextDate', addMonths(form.date.value, 24))) msg = '次回予定日に2年後を入れました。車検証の満了日に合わせて直してください。';
-      } else if (type === 'tire' && cat === 'ローテーション') {
-        msg = `次のローテーションは${ROTATION_INTERVAL_KM.toLocaleString('ja-JP')}km後を目安に予定に出します。`;
       } else if (type === 'insurance' && form.startDate.value) {
         if (autoFill('endDate', addMonths(form.startDate.value, 12))) msg = '満了日に1年後を入れました。証券に合わせて直してください。';
       } else if (type === 'wash' && cat === 'コーティング') {

@@ -122,12 +122,12 @@ function costByMonth() {
 }
 
 /* ---------- 描画 ---------- */
-const TITLES = { home: 'ホーム', records: '記録', stats: '集計', settings: '設定' };
+const TITLES = { home: 'ホーム', records: '記録', tires: 'タイヤ', stats: '集計', settings: '設定' };
 
 function render() {
   $('#page-title').textContent = TITLES[state.tab];
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
-  $('#fab').hidden = state.tab === 'settings';
+  $('#fab').hidden = state.tab === 'settings' || state.tab === 'tires';
   const sw = $('#vehicle-switch');
   sw.hidden = !state.vehicle;
   if (state.vehicle) sw.querySelector('span').textContent = state.vehicle.name;
@@ -136,7 +136,7 @@ function render() {
     view.innerHTML = renderWelcome();
     return;
   }
-  view.innerHTML = ({ home: renderHome, records: renderRecords, stats: renderStats, settings: renderSettings })[state.tab]();
+  view.innerHTML = ({ home: renderHome, records: renderRecords, tires: renderTires, stats: renderStats, settings: renderSettings })[state.tab]();
 }
 
 function renderWelcome() {
@@ -195,7 +195,7 @@ function upcomingRow(it) {
         <span class="row-title">${esc(it.title)}${it.note ? `<small class="tag">${esc(it.note)}</small>` : ''}</span>
         <span class="row-sub">${esc(when)}</span>
       </span>
-      <span class="${cls}">${esc(upcomingText(it))}</span>
+      <span class="${cls}">${esc(it.text || upcomingText(it))}</span>
     </button>`;
 }
 
@@ -393,7 +393,7 @@ function renderSettings() {
       </label>
     </div>
     <p class="note">記録はこのiPhoneの中だけに保存されます。ホーム画面に追加したアプリから使うと、データが消えにくくなります。機種変更の前にはバックアップを書き出してください。</p>
-    <p class="note center">Car Viewer v0.3</p>`;
+    <p class="note center">Car Viewer v0.4</p>`;
 }
 
 /* ---------- シート（入力画面） ---------- */
@@ -690,8 +690,13 @@ document.addEventListener('click', async e => {
   else if (action === 'new-vehicle') { closeSheetNow(); openVehicleForm(); }
   else if (action === 'new-record') {
     const type = el.dataset.type;
-    if (type === 'fuel') openFuelForm(); else openRecordForm(type);
+    if (type === 'fuel') openFuelForm();
+    else if (type === 'tire') { closeSheet(); state.tab = 'tires'; render(); window.scrollTo(0, 0); }
+    else openRecordForm(type);
   }
+  else if (action === 'tire-set-new') openTireSetForm();
+  else if (action === 'tire-swap') openTireSwapForm(el.dataset.id);
+  else if (action === 'tire-check') openTireCheckForm(el.dataset.id);
   else if (action === 'filter') { state.filter = el.dataset.type; render(); }
   else if (action === 'stats-period') { state.statsPeriod = el.dataset.period; render(); }
   else if (action === 'pick-vehicle') openVehiclePicker();
@@ -700,6 +705,7 @@ document.addEventListener('click', async e => {
   else if (action === 'edit-record') {
     const r = state.records.find(x => x.id === el.dataset.id);
     if (r?.type === 'fuel') openFuelForm(r);
+    else if (r?.type === 'tire') openTireRecord(r);
     else if (r) openRecordForm(r.type, r);
   } else if (action === 'delete-record') {
     if (!confirm('この記録を削除しますか？')) return;

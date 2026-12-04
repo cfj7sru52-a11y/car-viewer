@@ -9,6 +9,8 @@
   --danger: #d92d20;
   --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
   --tabbar-h: 56px;
+  --summer: #f08c00;
+  --winter: #1c7ed6;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
   color-scheme: light dark;
@@ -149,7 +151,7 @@ main {
 /* タブバー */
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 7;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(5, 1fr);
   height: calc(var(--tabbar-h) + var(--safe-b)); padding-bottom: var(--safe-b);
   background: color-mix(in srgb, var(--card) 92%, transparent);
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
@@ -246,3 +248,39 @@ main {
 .bar-row.wide { grid-template-columns: 128px 1fr 84px; }
 .bar-row.wide .bar-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar-total { display: flex; justify-content: space-between; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* v0.4 タイヤページ */
+.tire-card { padding: 14px; }
+.tire-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.tire-title { flex: 1; min-width: 0; }
+.season { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-weight: 700; flex: none; }
+.season.summer { background: var(--summer); }
+.season.winter { background: var(--winter); }
+.status { font-size: 12px; font-weight: 700; color: var(--muted); background: var(--line); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+.status.on { color: #fff; background: #2f9e44; }
+.diagram-pair { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.pair-arrow { font-size: 26px; color: var(--muted); }
+.car-fig { margin: 0; text-align: center; flex: 0 1 140px; }
+.car-fig figcaption { font-size: 13px; font-weight: 600; color: var(--muted); margin-top: 2px; }
+.car-svg { width: 100%; max-width: 140px; height: auto; display: block; margin: 0 auto; }
+.car-body { fill: var(--accent-soft); stroke: var(--muted); stroke-width: 1.5; }
+.car-glass { fill: var(--card); stroke: var(--muted); stroke-width: 1; opacity: .9; }
+.car-front { font-size: 10px; fill: var(--muted); text-anchor: middle; font-weight: 700; }
+.car-side { font-size: 9px; fill: var(--muted); text-anchor: middle; }
+.tire-rect { fill: #2b2f36; }
+.tire-no { font-size: 12px; font-weight: 700; fill: #fff; text-anchor: middle; }
+.move-list { list-style: none; padding: 0; margin: 8px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 14px; }
+.move-list li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.tire-badge { width: 20px; height: 20px; border-radius: 50%; background: #2b2f36; color: #fff; font-size: 12px; font-weight: 700; display: inline-grid; place-items: center; flex: none; }
+.wear { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.wear-row { display: grid; grid-template-columns: 88px 1fr; grid-template-areas: "label value" "bar bar" "limit limit"; gap: 2px 8px; padding: 6px 0; }
+.wear-label { grid-area: label; color: var(--muted); font-size: 13px; }
+.wear-value { grid-area: value; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wear-row .bar-track { grid-area: bar; }
+.wear-limit { grid-area: limit; text-align: right; font-size: 12px; color: var(--muted); }
+.bar-fill.soon { background: #d97706; }
+.bar-fill.over { background: var(--danger); }
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.btn-row .btn { flex: 1 1 auto; min-height: 40px; padding: 0 12px; font-size: 14px; }
+.btn.wide { width: 100%; margin: 4px 0 8px; }
+.diagram-pair.single .car-fig { flex-basis: 150px; }
