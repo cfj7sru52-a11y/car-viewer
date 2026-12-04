@@ -293,8 +293,7 @@ function openTireSetForm(rec) {
       <p class="hint">タイヤの側面に回転方向の矢印（ROTATION）があるものです。オンなら前後だけ入れ替え、オフなら車の駆動方式（車両情報で設定）に合わせて前後左右を入れ替えます。</p>
       ${isNew ? `<label class="switch-row"><span>今このタイヤを付けている</span><input type="checkbox" name="mountedNow"><span class="switch"></span></label>
         <div id="mount-now" class="sub-form" hidden>
-          <label class="field"><span>今の走行距離（km）</span><input name="mountOdometer" inputmode="numeric" value="${odoHint ? Math.round(odoHint) : ''}"></label>
-          <p class="hint">今日の時点で、1〜4番を左前・右前・左後・右後に付けているとして記録します。${mountedSetId() ? 'いま付いていることになっているタイヤは外したことになります。' : ''}</p>
+          <p class="hint">${odoHint ? `今日（総走行距離 ${km(odoHint)}）の時点で、` : '今日の時点で、'}1〜4番を左前・右前・左後・右後に付けているとして記録します。${mountedSetId() ? 'いま付いていることになっているタイヤは外したことになります。' : ''}</p>
         </div>`
       : `<label class="switch-row"><span>使い終わった（廃棄・売却）</span><input type="checkbox" name="retired" ${r.retired ? 'checked' : ''}><span class="switch"></span></label>`}
       <label class="field"><span>メモ</span><textarea name="memo" rows="2">${esc(r.memo)}</textarea></label>
@@ -327,10 +326,9 @@ function openTireSetForm(rec) {
       if (isNew && f.get('mountedNow') === 'on') {
         // 「今付けている」は今日・今の走行距離で付けたことにする（購入日で記録すると、
         // もう一方のタイヤの履き替えより前に並び、装着中が正しく切り替わらないため）
-        const odo = num(f.get('mountOdometer'));
-        if (odo == null) { toast('今の走行距離を入れてください'); return; }
-        const last = mountEvents().slice(-1)[0];
-        if (last && last.odometer > odo) { toast(`今の走行距離は、前回の履き替え（${km(last.odometer)}）より大きくしてください`); return; }
+        // 付け始めの距離は、車の今の総走行距離（車両情報と記録から）をそのまま使う
+        const odo = currentOdometer();
+        if (odo == null) { toast('先に設定タブの車両情報で「今の総走行距離」を入れてください'); return; }
         await DB.put('records', {
           id: DB.uid(), vehicleId: state.vehicle.id, type: 'tire', category: '履き替え',
           setId: record.id, date: todayStr(), odometer: odo, cost: null,
