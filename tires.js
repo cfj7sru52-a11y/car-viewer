@@ -20,10 +20,16 @@ const SEASONS = {
 // ローテーション方式：今の位置 → 次の位置
 const PATTERNS = {
   swap: { label: '前後のみ入れ替え（方向性タイヤ）', map: { FL: 'RL', RL: 'FL', FR: 'RR', RR: 'FR' } },
-  ff: { label: '前後左右の入れ替え（前輪は後ろへまっすぐ、後輪は前へ左右を替えて）', map: { FL: 'RL', FR: 'RR', RL: 'FR', RR: 'FL' } },
+  ff: { label: '前後左右の入れ替え・FF車（前輪は後ろへまっすぐ、後輪は前へ左右を替えて）', map: { FL: 'RL', FR: 'RR', RL: 'FR', RR: 'FL' } },
+  rear: { label: '前後左右の入れ替え・4WD/FR車（後輪は前へまっすぐ、前輪は後ろへ左右を替えて）', map: { RL: 'FL', RR: 'FR', FL: 'RR', FR: 'RL' } },
 };
-// 方向性タイヤは回転方向が決まっているので左右を替えられない。それ以外は標準的な前後左右の入れ替え
-const patternOf = set => (set.directional ? 'swap' : 'ff');
+// 方向性タイヤは回転方向が決まっているので左右を替えられない。
+// それ以外は車の駆動方式に合わせた標準的な前後左右の入れ替え（駆動輪側をまっすぐ移す）
+const patternOf = set => {
+  if (set.directional) return 'swap';
+  const v = state.vehicles.find(x => x.id === set.vehicleId) || state.vehicle;
+  return (v?.drive || 'FF') === 'FF' ? 'ff' : 'rear';
+};
 const INITIAL_POSITIONS = { 1: 'FL', 2: 'FR', 3: 'RL', 4: 'RR' };
 
 const tireRecs = () => state.records.filter(r => r.type === 'tire');
@@ -271,7 +277,7 @@ function openTireSetForm(rec) {
       </div>
       <label class="field"><span>金額（円）</span><input name="cost" inputmode="numeric" value="${esc(r.cost ?? '')}"></label>
       <label class="switch-row"><span>方向性タイヤ</span><input type="checkbox" name="directional" ${r.directional ? 'checked' : ''}><span class="switch"></span></label>
-      <p class="hint">タイヤの側面に回転方向の矢印（ROTATION）があるものです。オンなら前後だけ入れ替え、オフなら前後左右を入れ替えます。</p>
+      <p class="hint">タイヤの側面に回転方向の矢印（ROTATION）があるものです。オンなら前後だけ入れ替え、オフなら車の駆動方式（車両情報で設定）に合わせて前後左右を入れ替えます。</p>
       ${isNew ? `<label class="switch-row"><span>今このタイヤを付けている</span><input type="checkbox" name="mountedNow" ${mountedSetId() ? '' : 'checked'}><span class="switch"></span></label>
         <p class="hint">オンにすると、購入日に1〜4番を左前・右前・左後・右後に付けたとして記録します。</p>`
       : `<label class="switch-row"><span>使い終わった（廃棄・売却）</span><input type="checkbox" name="retired" ${r.retired ? 'checked' : ''}><span class="switch"></span></label>`}

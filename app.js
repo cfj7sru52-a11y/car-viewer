@@ -462,6 +462,8 @@ function openVehicleForm(vehicle) {
         <label class="field"><span>タンク容量（L）</span><input name="tankCapacity" inputmode="decimal" value="${esc(v.tankCapacity)}"></label>
         <label class="field"><span>いつもの油種</span><select name="fuelType">${FUEL_TYPES.map(f => `<option ${f === (v.fuelType || 'レギュラー') ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
       </div>
+      <label class="field"><span>駆動方式</span><select name="drive">${['FF', '4WD', 'FR'].map(d => `<option ${d === (v.drive || 'FF') ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
+      <p class="hint">タイヤのローテーション順が、駆動方式に合わせて自動で切り替わります。</p>
       <label class="field"><span>車検の満了日</span><input name="shakenExpiry" type="date" value="${esc(v.shakenExpiry)}"></label>
       <p class="hint">車検証の「有効期間の満了する日」です。ホームの「これからの予定」に出ます。車検を記録すると、そちらの次回予定日が優先されます。</p>
       ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-vehicle" data-id="${v.id}">この車と記録を削除</button>`}
@@ -488,6 +490,7 @@ function openVehicleForm(vehicle) {
         tankCapacity: num(f.get('tankCapacity')),
         fuelType: f.get('fuelType'),
         shakenExpiry: f.get('shakenExpiry') || '',
+        drive: f.get('drive') || 'FF',
         photo,
         createdAt: v.createdAt || Date.now(),
       };
