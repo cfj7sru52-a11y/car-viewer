@@ -103,7 +103,7 @@ function wearStatus(set) {
   const check = latestCheck(set.id);
   const items = [
     { label: '使用年数', value: ageText(set.date), ratio: years / s.years, limit: `${s.years}年` },
-    { label: '購入後の走行', value: km(dist), ratio: dist / s.km, limit: `${s.km.toLocaleString('ja-JP')} km` },
+    { label: 'このタイヤでの走行', value: km(dist), ratio: dist / s.km, limit: `${s.km.toLocaleString('ja-JP')} km` },
   ];
   if (check) {
     const used = (s.treadNew - check.treadDepth) / (s.treadNew - s.treadWarn);
@@ -285,13 +285,10 @@ function openTireSetForm(rec) {
       </div>
       <div class="field-row">
         <label class="field"><span>購入日</span><input name="date" type="date" required value="${esc(r.date)}"></label>
-        <label class="field"><span>購入時の走行距離（km）</span><input name="odometer" inputmode="numeric" value="${esc(r.odometer ?? '')}" placeholder="${odoHint ? Math.round(odoHint) : ''}"></label>
-      </div>
-      <div class="field-row">
         <label class="field"><span>金額（円）</span><input name="cost" inputmode="numeric" value="${esc(r.cost ?? '')}"></label>
-        <label class="field"><span>記録前に走った距離（km）</span><input name="initialKm" inputmode="numeric" value="${esc(r.initialKm ?? '')}" placeholder="わからなければ空欄"></label>
       </div>
-      <p class="hint">「記録前に走った距離」は、このアプリで記録を始める前に、このタイヤで走った距離です。購入後の走行距離に足されます。</p>
+      <label class="field"><span>このタイヤでこれまでに走った距離（km）</span><input name="initialKm" inputmode="numeric" value="${esc(r.initialKm ?? '')}" placeholder="新品なら空欄"></label>
+      <p class="hint">記録を始める前に、このタイヤで走った距離のおおよそです。以後は、このタイヤを付けている間に車が走った距離を自動で足していきます。</p>
       <label class="switch-row"><span>方向性タイヤ</span><input type="checkbox" name="directional" ${r.directional ? 'checked' : ''}><span class="switch"></span></label>
       <p class="hint">タイヤの側面に回転方向の矢印（ROTATION）があるものです。オンなら前後だけ入れ替え、オフなら車の駆動方式（車両情報で設定）に合わせて前後左右を入れ替えます。</p>
       ${isNew ? `<label class="switch-row"><span>今このタイヤを付けている</span><input type="checkbox" name="mountedNow"><span class="switch"></span></label>
@@ -319,7 +316,7 @@ function openTireSetForm(rec) {
         brand: f.get('brand').trim(),
         size: f.get('size').trim(),
         date: f.get('date'),
-        odometer: num(f.get('odometer')),
+        odometer: rec?.odometer ?? null, // タイヤの走行距離は装着中の車の距離で数えるので、購入時の距離は聞かない
         cost: num(f.get('cost')),
         directional: f.get('directional') === 'on',
         retired: f.get('retired') === 'on',
