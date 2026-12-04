@@ -78,7 +78,7 @@ function describeRecord(r) {
   switch (r.type) {
     case 'maintenance': return { title: head, extra: [r.content, r.shop] };
     case 'insurance': return { title: `${head}${r.company ? ' ' + r.company : ''}`, extra: [r.endDate && `満了 ${r.endDate.replaceAll('-', '/')}`] };
-    case 'wash': return { title: head, extra: [r.coatingName, r.shop] };
+    case 'wash': return describeWash(r);
     case 'tire': return describeTire(r) || { title: `タイヤ ${head}`, extra: [r.brandSize, r.treadDepth != null && `溝 ${r.treadDepth}mm`] };
     case 'other': return { title: head, extra: [r.content] };
     default: return { title: t.label, extra: [] };
@@ -120,10 +120,10 @@ function computeUpcoming(records, vehicle, odoNow) {
       push(r, `次の${r.category}`, r.nextDate, nextOdo, note);
     } else if (r.type === 'insurance') {
       push(r, `${r.category}の満了`, r.endDate, null);
-    } else if (r.type === 'wash' && r.category === 'コーティング' && r.durationMonths) {
-      push(r, 'コーティングの塗り直し', addMonths(r.date, r.durationMonths), null, '目安');
     }
   }
+  const coat = latestCoating(records);
+  if (coat?.durationMonths) push(coat, 'コーティングの塗り直し', addMonths(coat.date, coat.durationMonths), null, '目安');
   if (!hasShaken && vehicle?.shakenExpiry) {
     push(null, '車検の満了', vehicle.shakenExpiry, null, '車両情報');
   }

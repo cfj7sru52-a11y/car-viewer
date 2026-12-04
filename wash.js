@@ -1,0 +1,203 @@
+'use strict';
+/*
+ * 洗車タブ
+ * 記録は records（type: 'wash'）。区分は 手洗い／洗車機／その他。
+ * 手洗いのときだけ、使った溶剤を3つの欄に複数入れられる。
+ *   shampoos: シャンプー、preps: 下地処理、coatings: コーティング（すべて文字列の配列）
+ *   durationMonths: コーティングの持続の目安（か月）→ ホームの予定に塗り直しの目安を出す
+ * 以前の形式（区分「コーティング」、coatingName）も読めるようにしてある。
+ */
+
+const WASH_CATEGORIES = ['手洗い', '洗車機', 'その他'];
+const PRODUCT_GROUPS = [
+  { key: 'shampoos', label: 'シャンプー', placeholder: '例：○○ カーシャンプー' },
+  { key: 'preps', label: '下地処理', placeholder: '例：鉄粉除去剤、粘土' },
+  { key: 'coatings', label: 'コーティング', placeholder: '例：ガラス系 ○○' },
+];
+
+const washRecs = () => state.records.filter(r => r.type === 'wash').sort(byDateDesc);
+
+function coatingsOf(r) {
+  if (Array.isArray(r.coatings) && r.coatings.length) return r.coatings;
+  if (r.category === 'コーティング') return [r.coatingName || 'コーティング'];
+  return r.coatingName ? [r.coatingName] : [];
+}
+const hasCoating = r => coatingsOf(r).length > 0;
+const washCategory = r => (r.category === 'コーティング' ? '手洗い' : r.category);
+
+// いちばん新しいコーティング（ホームの予定にも使う）
+function latestCoating(records) {
+  return records.filter(r => r.type === 'wash' && hasCoating(r)).sort(byDateDesc)[0] || null;
+}
+
+function describeWash(r) {
+  const extra = [r.shop];
+  const names = [...(r.shampoos || []), ...(r.preps || []), ...coatingsOf(r)];
+  if (names.length) extra.push(names.join('、'));
+  return { title: `${washCategory(r)}洗車${hasCoating(r) ? '＋コーティング' : ''}`.replace('その他洗車', '洗車（その他）'), extra };
+}
+
+// 過去に使った溶剤の名前（入力候補）
+function productHistory(key) {
+  const set = new Set();
+  for (const r of state.records) {
+    if (r.type !== 'wash') continue;
+    const list = key === 'coatings' ? coatingsOf(r) : r[key] || [];
+    list.forEach(n => n && set.add(n));
+  }
+  return [...set];
+}
+
+/* ---------- ページ ---------- */
+function daysAgo(dateStr) {
+  const d = -daysUntil(dateStr);
+  return d <= 0 ? '今日' : `${d}日前`;
+}
+
+function renderWash() {
+  const rs = washRecs();
+  const last = rs[0];
+  const coat = latestCoating(state.records);
+  const year = todayStr().slice(0, 4);
+  const thisYear = rs.filter(r => r.date.startsWith(year));
+  const yearCost = thisYear.reduce((s, r) => s + (r.cost || 0), 0);
+  let coatNext = '';
+  if (coat?.durationMonths) {
+    const due = addMonths(coat.date, coat.durationMonths);
+    const d = daysUntil(due);
+    coatNext = `<div class="wash-next ${d < 0 ? 'over' : d <= 30 ? 'soon' : ''}">塗り直しの目安 ${dateJa(due)}（${d < 0 ? `${-d}日過ぎています` : `あと${d}日`}）</div>`;
+  }
+  return `
+    <button class="btn primary wide" data-action="wash-new">＋ 洗車を記録</button>
+    <div class="stat-grid">
+      <div class="stat"><div class="stat-label">最後の洗車</div><div class="stat-value small">${last ? daysAgo(last.date) : '—'}</div>
+        ${last ? `<div class="stat-sub">${esc(washCategory(last))} · ${esc(last.date.replaceAll('-', '/'))}</div>` : ''}</div>
+      <div class="stat"><div class="stat-label">${year}年の洗車</div><div class="stat-value small">${thisYear.length}<small> 回</small></div>
+        <div class="stat-sub">${yen(yearCost)}</div></div>
+    </div>
+
+    <h3 class="section-title">最後のコーティング</h3>
+    ${coat ? `<button class="card coat-card" data-action="edit-record" data-id="${coat.id}">
+        <div class="row-title">${esc(coatingsOf(coat).join('、'))}</div>
+        <div class="row-sub">${esc(dateJa(coat.date))}（${daysAgo(coat.date)}）${coat.durationMonths ? ` · 持続の目安 ${coat.durationMonths}か月` : ''}</div>
+        ${coatNext}
+      </button>`
+      : `<div class="empty small">手洗い洗車でコーティングを記録すると、ここに出ます。</div>`}
+
+    <h3 class="section-title">洗車の記録</h3>
+    ${rs.length ? `<div class="list">${rs.map(washRow).join('')}</div>`
+      : `<div class="empty">まだ記録がありません。「洗車を記録」から始めましょう。</div>`}`;
+}
+
+function washRow(r) {
+  const groups = PRODUCT_GROUPS.map(g => {
+    const list = g.key === 'coatings' ? coatingsOf(r) : r[g.key] || [];
+    return list.length ? `<span class="prod"><b>${g.label}</b> ${esc(list.join('、'))}</span>` : '';
+  }).join('');
+  const icon = washCategory(r) === '手洗い' ? '🧽' : washCategory(r) === '洗車機' ? '🚿' : '🫧';
+  return `
+    <button class="row wash-row" data-action="edit-record" data-id="${r.id}">
+      <span class="row-icon">${icon}</span>
+      <span class="row-main">
+        <span class="row-title">${esc(describeWash(r).title)}</span>
+        <span class="row-sub">${esc([dateJa(r.date), r.shop].filter(Boolean).join(' · '))}</span>
+        ${groups ? `<span class="prods">${groups}</span>` : ''}
+      </span>
+      <span class="row-amount">${yen(r.cost)}</span>
+    </button>`;
+}
+
+/* ---------- 入力フォーム ---------- */
+function productInput(group, value) {
+  return `<div class="prod-row">
+    <input name="${group.key}" value="${esc(value)}" placeholder="${esc(group.placeholder)}" list="dl-${group.key}">
+    <button type="button" class="prod-del" data-prod-del aria-label="この行を消す">✕</button>
+  </div>`;
+}
+
+function openWashForm(rec) {
+  const isNew = !rec;
+  const r = rec || { date: todayStr(), category: '手洗い' };
+  const cat = washCategory(r);
+  const lists = {};
+  for (const g of PRODUCT_GROUPS) {
+    const v = g.key === 'coatings' ? coatingsOf(r) : r[g.key] || [];
+    lists[g.key] = v.length ? v : [''];
+  }
+  openSheet(`
+    ${sheetHeader(isNew ? '洗車を記録' : '洗車の記録')}
+    <form id="sheet-form" class="form" autocomplete="off">
+      <div class="chips" role="radiogroup" aria-label="洗車の方法">
+        ${WASH_CATEGORIES.map(c => `<label class="chip"><input type="radio" name="category" value="${c}" ${c === cat ? 'checked' : ''}><span>${c}</span></label>`).join('')}
+      </div>
+      <div class="field-row">
+        <label class="field"><span>日付</span><input name="date" type="date" required value="${esc(r.date)}"></label>
+        <label class="field"><span>金額（円）</span><input name="cost" inputmode="numeric" value="${esc(r.cost ?? '')}"></label>
+      </div>
+      <label class="field"><span>場所・店舗</span><input name="shop" value="${esc(r.shop)}" placeholder="例：自宅、○○洗車場"></label>
+      <div id="hand-wash" class="sub-form" ${cat === '手洗い' ? '' : 'hidden'}>
+        ${PRODUCT_GROUPS.map(g => `
+          <div class="prod-group" data-group="${g.key}">
+            <div class="prod-head">${g.label}</div>
+            <div class="prod-list">${lists[g.key].map(v => productInput(g, v)).join('')}</div>
+            <button type="button" class="link add-prod" data-prod-add="${g.key}">＋ ${g.label}を追加</button>
+            <datalist id="dl-${g.key}">${productHistory(g.key).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+          </div>`).join('')}
+        <label class="field"><span>コーティングの持続の目安（か月）</span><input name="durationMonths" inputmode="numeric" value="${esc(r.durationMonths ?? '')}" placeholder="例：6"></label>
+        <p class="hint">入れておくと、ホームの「これからの予定」に塗り直しの目安が出ます。</p>
+      </div>
+      <label class="field"><span>メモ</span><textarea name="memo" rows="2">${esc(r.memo)}</textarea></label>
+      ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-record" data-id="${rec.id}">この記録を削除</button>`}
+    </form>`, sheet => {
+    const form = $('#sheet-form', sheet);
+    form.addEventListener('change', e => {
+      if (e.target.name === 'category') $('#hand-wash', sheet).hidden = e.target.value !== '手洗い';
+    });
+    form.addEventListener('click', e => {
+      const add = e.target.closest('[data-prod-add]');
+      if (add) {
+        const g = PRODUCT_GROUPS.find(x => x.key === add.dataset.prodAdd);
+        const list = add.parentElement.querySelector('.prod-list');
+        list.insertAdjacentHTML('beforeend', productInput(g, ''));
+        list.lastElementChild.querySelector('input').focus();
+        return;
+      }
+      const del = e.target.closest('[data-prod-del]');
+      if (del) {
+        const list = del.closest('.prod-list');
+        if (list.children.length > 1) del.parentElement.remove();
+        else del.parentElement.querySelector('input').value = '';
+      }
+    });
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = new FormData(form);
+      const category = f.get('category') || '手洗い';
+      const hand = category === '手洗い';
+      const pick = key => (hand ? f.getAll(key).map(s => s.trim()).filter(Boolean) : []);
+      const coatings = pick('coatings');
+      const record = {
+        id: rec?.id || DB.uid(),
+        vehicleId: state.vehicle.id,
+        type: 'wash',
+        category,
+        date: f.get('date'),
+        odometer: rec?.odometer ?? null,
+        cost: num(f.get('cost')),
+        shop: f.get('shop').trim(),
+        shampoos: pick('shampoos'),
+        preps: pick('preps'),
+        coatings,
+        durationMonths: hand && coatings.length ? num(f.get('durationMonths')) : null,
+        memo: f.get('memo').trim(),
+        createdAt: rec?.createdAt || Date.now(),
+        updatedAt: Date.now(),
+      };
+      await DB.put('records', record);
+      await load();
+      closeSheet();
+      render();
+      toast('保存しました');
+    });
+  });
+}

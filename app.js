@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 'v0.4.9'; // sw.js の VERSION と合わせる
+const APP_VERSION = 'v0.5.0'; // sw.js の VERSION と合わせる
 
 /* ---------- 定数と小さな道具 ---------- */
 const FUEL_TYPES = ['レギュラー', 'ハイオク', '軽油'];
@@ -129,12 +129,12 @@ function costByMonth() {
 }
 
 /* ---------- 描画 ---------- */
-const TITLES = { home: 'ホーム', records: '記録', tires: 'タイヤ', stats: '集計', settings: '設定' };
+const TITLES = { home: 'ホーム', records: '記録', tires: 'タイヤ', wash: '洗車', stats: '集計', settings: '設定' };
 
 function render() {
   $('#page-title').textContent = TITLES[state.tab];
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
-  $('#fab').hidden = state.tab === 'settings' || state.tab === 'tires';
+  $('#fab').hidden = ['settings', 'tires', 'wash'].includes(state.tab);
   const sw = $('#vehicle-switch');
   sw.hidden = !state.vehicle;
   if (state.vehicle) sw.querySelector('span').textContent = state.vehicle.name;
@@ -143,7 +143,7 @@ function render() {
     view.innerHTML = renderWelcome();
     return;
   }
-  view.innerHTML = ({ home: renderHome, records: renderRecords, tires: renderTires, stats: renderStats, settings: renderSettings })[state.tab]();
+  view.innerHTML = ({ home: renderHome, records: renderRecords, tires: renderTires, wash: renderWash, stats: renderStats, settings: renderSettings })[state.tab]();
 }
 
 function renderWelcome() {
@@ -705,8 +705,10 @@ document.addEventListener('click', async e => {
     const type = el.dataset.type;
     if (type === 'fuel') openFuelForm();
     else if (type === 'tire') { closeSheet(); state.tab = 'tires'; render(); window.scrollTo(0, 0); }
+    else if (type === 'wash') { state.tab = 'wash'; render(); window.scrollTo(0, 0); openWashForm(); }
     else openRecordForm(type);
   }
+  else if (action === 'wash-new') openWashForm();
   else if (action === 'tire-set-new') openTireSetForm();
   else if (action === 'tire-swap') openTireSwapForm(el.dataset.id);
   else if (action === 'tire-check') openTireCheckForm(el.dataset.id);
@@ -719,6 +721,7 @@ document.addEventListener('click', async e => {
     const r = state.records.find(x => x.id === el.dataset.id);
     if (r?.type === 'fuel') openFuelForm(r);
     else if (r?.type === 'tire') openTireRecord(r);
+    else if (r?.type === 'wash') openWashForm(r);
     else if (r) openRecordForm(r.type, r);
   } else if (action === 'delete-record') {
     // タイヤセットを消すときは、そのセットの履き替え・点検の記録も一緒に消す
