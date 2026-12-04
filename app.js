@@ -108,7 +108,12 @@ function computeEconomy() {
 
 function currentOdometer() {
   const fromRecords = state.records.reduce((m, r) => Math.max(m, r.odometer || 0), 0);
-  return Math.max(fromRecords, state.vehicle?.purchaseOdometer || 0) || null;
+  return Math.max(fromRecords, vehicleOdometer(state.vehicle) || 0) || null;
+}
+
+// 車両情報に入れた総走行距離（以前の「購入時の距離」も読めるようにする）
+function vehicleOdometer(v) {
+  return v?.odometer ?? v?.purchaseOdometer ?? null;
 }
 
 function costByMonth() {
@@ -168,7 +173,7 @@ function renderHome() {
     </button>
 
     <div class="stat-grid">
-      <div class="stat"><div class="stat-label">走行距離</div><div class="stat-value">${odo ? Math.round(odo).toLocaleString('ja-JP') : '—'}<small> km</small></div></div>
+      <div class="stat"><div class="stat-label">総走行距離</div><div class="stat-value">${odo ? Math.round(odo).toLocaleString('ja-JP') : '—'}<small> km</small></div></div>
       <div class="stat"><div class="stat-label">最近の燃費<span class="sub">（直近${RECENT_WINDOW}回）</span></div><div class="stat-value">${fmt1(eco.recent)}<small> km/L</small></div></div>
       <div class="stat"><div class="stat-label">平均燃費</div><div class="stat-value">${fmt1(eco.avg)}<small> km/L</small></div></div>
       <div class="stat"><div class="stat-label">今月の費用</div><div class="stat-value">${yen(thisMonth)}</div></div>
@@ -441,6 +446,8 @@ function sheetHeader(title, saveLabel = '保存') {
 function openVehicleForm(vehicle) {
   const v = vehicle || {};
   const isNew = !vehicle;
+  // 表示中の車なら、記録から分かる最新の距離を出す
+  const odoNow = isNew ? null : v.id === state.vehicle?.id ? currentOdometer() : vehicleOdometer(v);
   openSheet(`
     ${sheetHeader(isNew ? (state.vehicles.length ? '車を追加' : '愛車を登録') : '車両情報')}
     <form id="sheet-form" class="form" autocomplete="off">
@@ -456,8 +463,9 @@ function openVehicleForm(vehicle) {
       </div>
       <div class="field-row">
         <label class="field"><span>購入日</span><input name="purchaseDate" type="date" value="${esc(v.purchaseDate)}"></label>
-        <label class="field"><span>購入時の距離（km）</span><input name="purchaseOdometer" inputmode="numeric" value="${esc(v.purchaseOdometer)}"></label>
+        <label class="field"><span>今の総走行距離（km）</span><input name="odometer" inputmode="numeric" value="${esc(odoNow ?? '')}" placeholder="メーターの数字"></label>
       </div>
+      <p class="hint">メーター（オドメーター）の数字です。給油などを記録すると、そのときの距離で自動的に更新されます。</p>
       <div class="field-row">
         <label class="field"><span>タンク容量（L）</span><input name="tankCapacity" inputmode="decimal" value="${esc(v.tankCapacity)}"></label>
         <label class="field"><span>いつもの油種</span><select name="fuelType">${FUEL_TYPES.map(f => `<option ${f === (v.fuelType || 'レギュラー') ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
@@ -486,7 +494,7 @@ function openVehicleForm(vehicle) {
         year: f.get('year').trim(),
         plate: f.get('plate').trim(),
         purchaseDate: f.get('purchaseDate'),
-        purchaseOdometer: num(f.get('purchaseOdometer')),
+        odometer: num(f.get('odometer')),
         tankCapacity: num(f.get('tankCapacity')),
         fuelType: f.get('fuelType'),
         shakenExpiry: f.get('shakenExpiry') || '',
