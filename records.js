@@ -28,7 +28,7 @@ const RECORD_TYPES = {
     odometerOptional: true,
   },
   wash: {
-    label: '洗車・コーティング', icon: '🧽',
+    label: '洗車', icon: '🧽',
     categories: ['手洗い', '洗車機', 'コーティング', 'その他'],
     fields: [
       { name: 'shop', label: '店舗', type: 'text' },

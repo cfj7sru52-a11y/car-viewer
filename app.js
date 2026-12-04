@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 'v0.5.1'; // sw.js の VERSION と合わせる
+const APP_VERSION = 'v0.5.2'; // sw.js の VERSION と合わせる
 
 /* ---------- 定数と小さな道具 ---------- */
 const FUEL_TYPES = ['レギュラー', 'ハイオク', '軽油'];
@@ -404,10 +404,21 @@ function renderSettings() {
 }
 
 /* ---------- シート（入力画面） ---------- */
+// iPhone では 100vh が実際に見えている高さより大きくなることがあるので、本当の高さを CSS に渡す
+function setAppHeight() { document.documentElement.style.setProperty('--app-h', `${window.innerHeight}px`); }
+setAppHeight();
+window.addEventListener('resize', setAppHeight);
+window.addEventListener('orientationchange', () => setTimeout(setAppHeight, 300));
+
 function openSheet(html, onMount) {
   const sheet = $('#sheet');
   clearTimeout(closeSheet._t);
   sheet.innerHTML = html;
+  // 見出し（キャンセル・保存）は固定し、それ以外を .sheet-body に入れてスクロールさせる
+  const body = document.createElement('div');
+  body.className = 'sheet-body';
+  [...sheet.children].filter(el => !el.classList.contains('sheet-head')).forEach(el => body.appendChild(el));
+  sheet.appendChild(body);
   sheet.hidden = false;
   $('#sheet-backdrop').hidden = false;
   requestAnimationFrame(() => { sheet.classList.add('open'); $('#sheet-backdrop').classList.add('open'); });
