@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 'v1.0.0'; // sw.js の VERSION と合わせる
+const APP_VERSION = 'v1.0.1'; // sw.js の VERSION と合わせる
 
 /* ---------- 定数と小さな道具 ---------- */
 const FUEL_TYPES = ['レギュラー', 'ハイオク', '軽油'];
@@ -412,11 +412,23 @@ function renderSettings() {
 }
 
 /* ---------- シート（入力画面） ---------- */
-// iPhone では 100vh が実際に見えている高さより大きくなることがあるので、本当の高さを CSS に渡す
-function setAppHeight() { document.documentElement.style.setProperty('--app-h', `${window.innerHeight}px`); }
+// iPhone では 100vh や起動直後の innerHeight が実際に見えている高さとずれることがあり、
+// キーボードが出ると見えている範囲（visualViewport）だけが縮んで上にずれる。
+// 見えている範囲の高さと下端の位置を CSS に渡し、シートを常にその中に収める（見出しが画面外に出ないように）。
+function setAppHeight() {
+  const vv = window.visualViewport;
+  const h = vv ? vv.height : window.innerHeight;
+  const top = vv ? vv.offsetTop : 0;
+  const layoutH = document.documentElement.clientHeight || window.innerHeight;
+  const root = document.documentElement.style;
+  root.setProperty('--app-h', `${Math.round(h)}px`);
+  root.setProperty('--vv-bottom', `${Math.max(0, Math.round(layoutH - top - h))}px`);
+}
 setAppHeight();
 window.addEventListener('resize', setAppHeight);
 window.addEventListener('orientationchange', () => setTimeout(setAppHeight, 300));
+window.visualViewport?.addEventListener('resize', setAppHeight);
+window.visualViewport?.addEventListener('scroll', setAppHeight);
 
 function openSheet(html, onMount) {
   const sheet = $('#sheet');
@@ -427,6 +439,8 @@ function openSheet(html, onMount) {
   body.className = 'sheet-body';
   [...sheet.children].filter(el => !el.classList.contains('sheet-head')).forEach(el => body.appendChild(el));
   sheet.appendChild(body);
+  setAppHeight();
+  document.documentElement.classList.add('sheet-open'); // 後ろの画面がスクロールしてシートがずれないようにする
   sheet.hidden = false;
   $('#sheet-backdrop').hidden = false;
   requestAnimationFrame(() => { sheet.classList.add('open'); $('#sheet-backdrop').classList.add('open'); });
@@ -437,7 +451,7 @@ function closeSheet() {
   const sheet = $('#sheet');
   sheet.classList.remove('open');
   $('#sheet-backdrop').classList.remove('open');
-  closeSheet._t = setTimeout(() => { sheet.hidden = true; $('#sheet-backdrop').hidden = true; sheet.innerHTML = ''; }, 220);
+  closeSheet._t = setTimeout(() => { document.documentElement.classList.remove('sheet-open'); sheet.hidden = true; $('#sheet-backdrop').hidden = true; sheet.innerHTML = ''; }, 220);
 }
 
 function closeSheetNow() {
@@ -508,6 +522,7 @@ function openVehicleForm(vehicle) {
         ${WIPER_POSITIONS.map(w => `<label class="field"><span>${w.label}</span><input name="wiper-${w.key}" value="${esc(v.wipers?.[w.key])}" placeholder="${w.placeholder}"></label>`).join('')}
         <p class="hint">品番や長さを入れておくと、ワイパーゴム交換を記録するときに表示されます。</p>
       </div>
+      <button type="submit" class="btn primary">保存する</button>
       ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-vehicle" data-id="${esc(v.id)}">この車と記録を削除</button>`}
     </form>`, sheet => {
     let photo = v.photo || null;
