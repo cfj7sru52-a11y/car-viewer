@@ -356,7 +356,7 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 .chem-facts div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
 .chem-facts div:last-child { border-bottom: 0; }
 .chem-facts dt { color: var(--muted); font-size: 14px; flex: none; }
-.chem-facts dd { margin: 0; font-weight: 600; text-align: right; }
+.chem-facts dd { margin: 0; font-weight: 600; text-align: right; white-space: pre-line; }
 .chem-text { white-space: pre-wrap; line-height: 1.6; padding: 12px 14px; }
 .prod-row { flex-wrap: wrap; }
 .prod-spec { flex-basis: 100%; font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }

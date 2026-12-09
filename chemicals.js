@@ -4,7 +4,7 @@
  * 車ごとではなく共通なので、meta の 'chemicals'（配列）に入れる。バックアップにもそのまま入る。
  *   { id, kind: 'shampoos' | 'preps' | 'coatings', name,
  *     dilution: シャンプーの希釈倍率（文字列。「100」「100〜200」など）,
- *     method: 下地処理・コーティングの施工方式（'乾式' | '湿式' | '半湿式'）,
+ *     methods: 下地処理・コーティングの施工方式（'乾式' | '湿式' | '半湿式' を複数選べる。以前の method 1つも読む）,
  *     wipe: 拭き取り（'要' | '不要'）,
  *     steps: 手順, memo: メモ, createdAt, updatedAt }
  * kind は洗車記録の PRODUCT_GROUPS の key と同じにして、記録の入力欄で名前が合えば要点を出す。
@@ -20,6 +20,16 @@ const CHEM_WIPES = ['要', '不要'];
 const CHEM_METHOD_HINT = { 乾式: '乾いたボディに施工', 湿式: '濡れたボディに施工', 半湿式: '水滴を軽く拭いた状態で施工' };
 const chemKind = key => CHEM_KINDS.find(k => k.key === key) || CHEM_KINDS[0];
 const isShampoo = c => c.kind === 'shampoos';
+// 施工方式（複数）。以前の形式（method に1つ）も読む。並びは 乾式→湿式→半湿式 にそろえる
+function methodsOf(c) {
+  const list = Array.isArray(c.methods) ? c.methods : c.method ? [c.method] : [];
+  return CHEM_METHODS.filter(m => list.includes(m));
+}
+function methodSummary(c) {
+  const ms = methodsOf(c);
+  if (!ms.length) return '';
+  return ms.length === 1 ? CHEM_METHOD_HINT[ms[0]] : 'どの方式でも施工できる';
+}
 
 function chemicalsSorted() {
   const order = Object.fromEntries(CHEM_KINDS.map((k, i) => [k.key, i]));
@@ -56,7 +66,7 @@ function chemSpecs(c) {
     return c.dilution ? [{ text: dilutionLabel(c.dilution), cls: 'dil' }] : [];
   }
   const out = [];
-  if (c.method) out.push({ text: c.method, cls: 'method' });
+  methodsOf(c).forEach(m => out.push({ text: m, cls: 'method' }));
   if (c.wipe) out.push({ text: c.wipe === '要' ? '拭き取り要' : '拭き取り不要', cls: c.wipe === '要' ? 'wipe' : 'nowipe' });
   return out;
 }
@@ -82,7 +92,7 @@ function renderChemicals() {
 }
 
 function chemRow(c) {
-  const sub = isShampoo(c) ? dilutionAmount(c.dilution) : (c.method ? CHEM_METHOD_HINT[c.method] : '');
+  const sub = isShampoo(c) ? dilutionAmount(c.dilution) : methodSummary(c);
   return `
     <button class="row chem-row" data-action="chem-open" data-id="${esc(c.id)}">
       <span class="row-icon">${chemKind(c.kind).icon}</span>
@@ -100,7 +110,7 @@ function openChemicalDetail(id) {
   if (!c) return;
   const facts = isShampoo(c)
     ? [['希釈倍率', c.dilution ? dilutionLabel(c.dilution) : '—'], ['目安', dilutionAmount(c.dilution) || '—']]
-    : [['施工方式', c.method ? `${c.method}（${CHEM_METHOD_HINT[c.method]}）` : '—'], ['拭き取り', c.wipe ? (c.wipe === '要' ? '必要' : '不要') : '—']];
+    : [['施工方式', methodsOf(c).map(m => `${m}（${CHEM_METHOD_HINT[m]}）`).join('\n') || '—'], ['拭き取り', c.wipe ? (c.wipe === '要' ? '必要' : '不要') : '—']];
   openSheet(`
     <div class="sheet-head">
       <button type="button" class="link" data-action="close">閉じる</button>
@@ -136,7 +146,9 @@ function openChemicalForm(chem, kind) {
       </div>
       <div id="chem-apply" class="sub-form" ${isShampoo(c) ? 'hidden' : ''}>
         <div class="prod-head">施工方式</div>
-        <div class="chips" role="radiogroup" aria-label="施工方式">${radios('method', CHEM_METHODS, c.method)}</div>
+        <div class="chips" role="group" aria-label="施工方式">${CHEM_METHODS.map(m =>
+          `<label class="chip"><input type="checkbox" name="methods" value="${m}" ${methodsOf(c).includes(m) ? 'checked' : ''}><span>${m}</span></label>`).join('')}</div>
+        <p class="hint">当てはまるものをすべて選べます。</p>
         <div class="prod-head">拭き取り</div>
         <div class="chips" role="radiogroup" aria-label="拭き取り">${radios('wipe', CHEM_WIPES, c.wipe)}</div>
       </div>
@@ -162,7 +174,7 @@ function openChemicalForm(chem, kind) {
         kind: k,
         name: f.get('name').trim(),
         dilution: shampoo ? f.get('dilution').trim() : '',
-        method: shampoo ? '' : (f.get('method') || ''),
+        methods: shampoo ? [] : CHEM_METHODS.filter(m => f.getAll('methods').includes(m)),
         wipe: shampoo ? '' : (f.get('wipe') || ''),
         steps: f.get('steps').trim(),
         memo: f.get('memo').trim(),
@@ -200,7 +212,7 @@ function cleanChemicals(v) {
       kind: CHEM_KINDS.some(k => k.key === c.kind) ? c.kind : 'shampoos',
       name: c.name,
       dilution: str(c.dilution),
-      method: CHEM_METHODS.includes(c.method) ? c.method : '',
+      methods: methodsOf(c),
       wipe: CHEM_WIPES.includes(c.wipe) ? c.wipe : '',
       steps: str(c.steps),
       memo: str(c.memo),

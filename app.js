@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 'v1.1.0'; // sw.js の VERSION と合わせる
+const APP_VERSION = 'v1.1.1'; // sw.js の VERSION と合わせる
 
 /* ---------- 定数と小さな道具 ---------- */
 const FUEL_TYPES = ['レギュラー', 'ハイオク', '軽油'];
