@@ -330,3 +330,35 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 .receipt-btn.busy { opacity: .5; pointer-events: none; }
 .ocr-filled { background: #fff6cc !important; }
 @media (prefers-color-scheme: dark) { .ocr-filled { background: #3d3510 !important; } }
+
+/* v1.1 洗車ケミカルのマニュアル */
+.seg.wide { display: flex; width: 100%; margin-bottom: 12px; }
+.seg.wide button { flex: 1; min-height: 36px; font-size: 14px; }
+.seg small { font-weight: 500; color: var(--muted); }
+.chem-row .row-main { flex: 1; }
+.specs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; flex: none; max-width: 55%; }
+.spec { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 9px; white-space: nowrap; background: var(--line); color: var(--text); }
+.spec.dil { background: var(--accent-soft); color: var(--accent); }
+.spec.method { background: #e0f2fe; color: #0369a1; }
+.spec.wipe { background: #fef3c7; color: #b45309; }
+.spec.nowipe { background: #dcfce7; color: #15803d; }
+.spec.none { font-weight: 500; color: var(--muted); }
+@media (prefers-color-scheme: dark) {
+  .spec.method { background: #0c2f45; color: #7dd3fc; }
+  .spec.wipe { background: #3b2a08; color: #fcd34d; }
+  .spec.nowipe { background: #0f2f1c; color: #86efac; }
+}
+.specs.big { justify-content: flex-start; max-width: none; margin: 8px 0 4px; }
+.specs.big .spec { font-size: 15px; padding: 5px 14px; }
+.chem-detail { padding: 4px 2px 12px; }
+.chem-name { font-size: 22px; font-weight: 700; }
+.chem-facts { margin: 12px 0 0; background: var(--card); border-radius: 12px; overflow: hidden; }
+.chem-facts div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.chem-facts div:last-child { border-bottom: 0; }
+.chem-facts dt { color: var(--muted); font-size: 14px; flex: none; }
+.chem-facts dd { margin: 0; font-weight: 600; text-align: right; }
+.chem-text { white-space: pre-wrap; line-height: 1.6; padding: 12px 14px; }
+.prod-row { flex-wrap: wrap; }
+.prod-spec { flex-basis: 100%; font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.prod-spec:empty { display: none; }
+.prod-spec-sub { color: var(--muted); }

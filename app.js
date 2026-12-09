@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 'v1.0.1'; // sw.js の VERSION と合わせる
+const APP_VERSION = 'v1.1.0'; // sw.js の VERSION と合わせる
 
 /* ---------- 定数と小さな道具 ---------- */
 const FUEL_TYPES = ['レギュラー', 'ハイオク', '軽油'];
@@ -38,6 +38,7 @@ const state = {
   vehicles: [],
   vehicle: null,
   records: [],
+  chemicals: [], // 洗車ケミカルのマニュアル（車に関係なく共通）
 };
 
 async function load() {
@@ -47,6 +48,8 @@ async function load() {
   state.vehicles = vehicles;
   state.vehicle = vehicles.find(v => v.id === currentId) || vehicles[0] || null;
   state.records = state.vehicle ? await DB.recordsFor(state.vehicle.id) : [];
+  const chems = await DB.getMeta('chemicals', []);
+  state.chemicals = Array.isArray(chems) ? chems : [];
 }
 
 async function switchVehicle(id) {
@@ -809,16 +812,20 @@ function cleanBackup(data) {
     if (x.type === 'tire' && x.category === '購入' && !SEASONS[x.season]) x.season = 'summer';
     return x;
   });
-  const meta = (Array.isArray(data.meta) ? data.meta : [])
+  const rawMeta = Array.isArray(data.meta) ? data.meta : [];
+  const meta = rawMeta
     .filter(m => m && typeof m.key === 'string' && m.key === 'currentVehicleId' && (m.value === null || typeof m.value === 'string'))
     .map(m => ({ key: m.key, value: m.value }));
+  const chems = rawMeta.find(m => m && m.key === 'chemicals');
+  if (chems) meta.push({ key: 'chemicals', value: cleanChemicals(chems.value) });
   return { vehicles, records, meta };
 }
 
 async function importBackup(file) {
   try {
     const clean = cleanBackup(JSON.parse(await file.text()));
-    if (!confirm(`車 ${clean.vehicles.length} 台・記録 ${clean.records.length} 件を読み込みます。今のデータは置き換わります。よろしいですか？`)) return;
+    const chemCount = clean.meta.find(m => m.key === 'chemicals')?.value.length || 0;
+    if (!confirm(`車 ${clean.vehicles.length} 台・記録 ${clean.records.length} 件${chemCount ? `・洗車マニュアル ${chemCount} 件` : ''}を読み込みます。今のデータは置き換わります。よろしいですか？`)) return;
     await DB.replaceAll(clean);
     await load();
     render();
@@ -850,6 +857,12 @@ document.addEventListener('click', async e => {
     else openRecordForm(type);
   }
   else if (action === 'wash-new') openWashForm();
+  else if (action === 'wash-view') { state.washView = el.dataset.view; render(); }
+  else if (action === 'chem-filter') { state.chemFilter = el.dataset.kind; render(); }
+  else if (action === 'chem-new') openChemicalForm(null, CHEM_KINDS.some(k => k.key === state.chemFilter) ? state.chemFilter : undefined);
+  else if (action === 'chem-open') openChemicalDetail(el.dataset.id);
+  else if (action === 'chem-edit') openChemicalForm(state.chemicals.find(c => c.id === el.dataset.id));
+  else if (action === 'chem-delete') deleteChemical(el.dataset.id);
   else if (action === 'tire-set-new') openTireSetForm();
   else if (action === 'tire-swap') openTireSwapForm(el.dataset.id);
   else if (action === 'filter') { state.filter = el.dataset.type; render(); }
