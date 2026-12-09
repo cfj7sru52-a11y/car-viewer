@@ -17,7 +17,7 @@ const CHEM_KINDS = [
 ];
 const CHEM_METHODS = ['乾式', '湿式', '半湿式'];
 const CHEM_WIPES = ['要', '不要'];
-const CHEM_METHOD_HINT = { 乾式: '乾いたボディに施工', 湿式: '濡れたボディに施工', 半湿式: '水滴を軽く拭いた状態で施工' };
+const CHEM_METHOD_HINT = { 乾式: '乾いたボディに、乾いたクロスで施工', 湿式: '濡れたボディに施工', 半湿式: '乾いたボディに、濡らして固く絞ったクロスで施工' };
 const chemKind = key => CHEM_KINDS.find(k => k.key === key) || CHEM_KINDS[0];
 const isShampoo = c => c.kind === 'shampoos';
 // 施工方式（複数）。以前の形式（method に1つ）も読む。並びは 乾式→湿式→半湿式 にそろえる
