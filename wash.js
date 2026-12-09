@@ -58,6 +58,15 @@ function daysAgo(dateStr) {
 }
 
 function renderWash() {
+  const view = state.washView === 'manual' ? 'manual' : 'log';
+  const seg = `<div class="seg wide wash-seg" role="tablist">
+      <button class="${view === 'log' ? 'on' : ''}" data-action="wash-view" data-view="log">洗車の記録</button>
+      <button class="${view === 'manual' ? 'on' : ''}" data-action="wash-view" data-view="manual">📖 マニュアル${state.chemicals?.length ? `<small> ${state.chemicals.length}</small>` : ''}</button>
+    </div>`;
+  return seg + (view === 'manual' ? renderChemicals() : renderWashLog());
+}
+
+function renderWashLog() {
   const rs = washRecs();
   const last = rs[0];
   const coat = latestCoating(state.records);
@@ -115,8 +124,18 @@ function productInput(group, value) {
   return `<div class="prod-row">
     <input name="${group.key}" value="${esc(value)}" placeholder="${esc(group.placeholder)}" list="dl-${group.key}">
     <button type="button" class="prod-del" data-prod-del aria-label="この行を消す">✕</button>
+    <span class="prod-spec">${prodSpec(value)}</span>
   </div>`;
 }
+// 名前がマニュアルと合えば、希釈倍率や施工方式をすぐ下に出す
+function prodSpec(name) {
+  const c = findChemical(name);
+  if (!c) return '';
+  const extra = isShampoo(c) ? dilutionAmount(c.dilution) : '';
+  return `📖 ${specBadges(c)}${extra ? ` <span class="prod-spec-sub">${esc(extra)}</span>` : ''}`;
+}
+// 記録の入力候補：過去に使ったもの＋マニュアルに登録したもの
+const productOptions = key => [...new Set([...productHistory(key), ...(state.chemicals || []).filter(c => c.kind === key).map(c => c.name)])];
 
 function openWashForm(rec) {
   const isNew = !rec;
@@ -144,7 +163,7 @@ function openWashForm(rec) {
             <div class="prod-head">${g.label}</div>
             <div class="prod-list">${lists[g.key].map(v => productInput(g, v)).join('')}</div>
             <button type="button" class="link add-prod" data-prod-add="${g.key}">＋ ${g.label}を追加</button>
-            <datalist id="dl-${g.key}">${productHistory(g.key).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+            <datalist id="dl-${g.key}">${productOptions(g.key).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
           </div>`).join('')}
         <label class="field"><span>コーティングの持続の目安（か月）</span><input name="durationMonths" inputmode="numeric" value="${esc(r.durationMonths ?? '')}" placeholder="例：6"></label>
         <p class="hint">入れておくと、ホームの「これからの予定」に塗り直しの目安が出ます。</p>
@@ -159,6 +178,10 @@ function openWashForm(rec) {
       $('#hand-wash', sheet).hidden = !productsShown(c);
       for (const g of PRODUCT_GROUPS) $(`.prod-group[data-group=${g.key}]`, sheet).hidden = !groupShown(g, c);
     });
+    form.addEventListener('input', e => {
+      const spec = e.target.closest('.prod-row')?.querySelector('.prod-spec');
+      if (spec) spec.innerHTML = prodSpec(e.target.value);
+    });
     form.addEventListener('click', e => {
       const add = e.target.closest('[data-prod-add]');
       if (add) {
@@ -172,7 +195,7 @@ function openWashForm(rec) {
       if (del) {
         const list = del.closest('.prod-list');
         if (list.children.length > 1) del.parentElement.remove();
-        else del.parentElement.querySelector('input').value = '';
+        else { del.parentElement.querySelector('input').value = ''; del.parentElement.querySelector('.prod-spec').innerHTML = ''; }
       }
     });
     form.addEventListener('submit', async e => {
