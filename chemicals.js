@@ -28,7 +28,8 @@ function methodsOf(c) {
 function methodSummary(c) {
   const ms = methodsOf(c);
   if (!ms.length) return '';
-  return ms.length === 1 ? CHEM_METHOD_HINT[ms[0]] : 'どの方式でも施工できる';
+  if (ms.length === 1) return CHEM_METHOD_HINT[ms[0]];
+  return ms.length === CHEM_METHODS.length ? 'どの方式でも施工できる' : `${ms.join('・')}どちらでも施工できる`;
 }
 
 function chemicalsSorted() {
