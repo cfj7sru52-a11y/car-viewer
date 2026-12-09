@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 'v1.1.2'; // sw.js の VERSION と合わせる
+const APP_VERSION = 'v1.1.3'; // sw.js の VERSION と合わせる
 
 /* ---------- 定数と小さな道具 ---------- */
 const FUEL_TYPES = ['レギュラー', 'ハイオク', '軽油'];
@@ -427,10 +427,30 @@ function setAppHeight() {
   root.setProperty('--app-h', `${Math.round(h)}px`);
   root.setProperty('--vv-bottom', `${Math.max(0, Math.round(layoutH - top - h))}px`);
 }
+// キーボードが出るとシートが縮み、入力中の欄がシートの見える範囲の外に押し出されることがある
+// （特に下のほうの「手順」「メモ」）。シートの中だけをスクロールして、入力中の欄を見える位置に戻す。
+function keepFocusVisible() {
+  const el = document.activeElement;
+  const body = el?.closest?.('.sheet-body');
+  if (!body || !el.matches('input, textarea, select')) return;
+  const b = body.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const m = 16;
+  if (r.top < b.top + m) body.scrollTop -= b.top + m - r.top;
+  else if (r.bottom > b.bottom - m) body.scrollTop += Math.min(r.bottom - (b.bottom - m), r.top - (b.top + m));
+}
+function onViewportChange() {
+  setAppHeight();
+  requestAnimationFrame(keepFocusVisible);
+}
+document.addEventListener('focusin', e => {
+  if (!e.target.closest?.('.sheet-body')) return;
+  // キーボードが出きるまで少しかかるので、何回か確かめる
+  [60, 300, 600].forEach(t => setTimeout(onViewportChange, t));
+});
 setAppHeight();
 window.addEventListener('resize', setAppHeight);
 window.addEventListener('orientationchange', () => setTimeout(setAppHeight, 300));
-window.visualViewport?.addEventListener('resize', setAppHeight);
+window.visualViewport?.addEventListener('resize', onViewportChange);
 window.visualViewport?.addEventListener('scroll', setAppHeight);
 
 function openSheet(html, onMount) {
