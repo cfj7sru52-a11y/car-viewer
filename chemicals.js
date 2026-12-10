@@ -122,6 +122,7 @@ function openChemicalDetail(id) {
       <div class="chem-name">${esc(c.name)}</div>
       <div class="specs big">${specBadges(c)}</div>
       <dl class="chem-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+      ${isShampoo(c) && dilutionNumbers(c.dilution).length ? `<button type="button" class="btn wide" data-action="calc-from-chem" data-dil="${esc(c.dilution)}">🧮 この倍率で水の量から計算する</button>` : ''}
       ${c.steps ? `<h3 class="section-title">手順</h3><div class="card chem-text">${esc(c.steps)}</div>` : ''}
       ${c.memo ? `<h3 class="section-title">メモ・注意</h3><div class="card chem-text">${esc(c.memo)}</div>` : ''}
     </div>`);
@@ -221,3 +222,67 @@ function cleanChemicals(v) {
       updatedAt: num(c.updatedAt),
     }));
 }
+
+/* ---------- 希釈計算（洗車タブの「希釈計算」） ----------
+ * 水の量（L）と希釈倍率（倍）から溶剤の量を出す。マニュアルの目安と同じく 溶剤 = 水 ÷ 倍率。
+ * 倍率に幅があれば（100〜200 など）量も幅で出す。最後に入れた値は meta の 'dilutionCalc' に残す。
+ */
+const CALC_WATERS = [5, 10, 15, 20];
+
+function dilutionResult(water, dil) {
+  const w = num(water);
+  const ns = dilutionNumbers(dil);
+  if (!(w > 0) || !ns.length) return null;
+  const ml = ns.map(n => w * 1000 / n).sort((a, b) => a - b);
+  return { lo: ml[0], hi: ml[ml.length - 1] };
+}
+function fmtMl(v) {
+  const r = v >= 100 ? Math.round(v) : v >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100;
+  return r.toLocaleString('ja-JP');
+}
+function dilutionResultHtml(water, dil) {
+  const res = dilutionResult(water, dil);
+  if (!res) return '<div class="calc-empty">水の量と希釈倍率を入れると、ここに溶剤の量が出ます。</div>';
+  const same = res.lo === res.hi;
+  const main = same ? fmtMl(res.lo) : `${fmtMl(res.lo)}〜${fmtMl(res.hi)}`;
+  const liters = res.hi >= 1000 ? `（${same ? '' : `${fmtMl(res.lo / 1000)}〜`}${fmtMl(res.hi / 1000)}L）` : '';
+  return `<div class="calc-label">溶剤の量</div>
+    <div class="calc-value">${esc(main)}<small> ml</small></div>
+    ${liters ? `<div class="calc-sub">${esc(liters)}</div>` : ''}
+    <div class="calc-sub">水 ${esc(fmtMl(num(water)))}L に ${esc(dilutionLabel(dil))}</div>`;
+}
+
+function renderDilutionCalc() {
+  const c = state.dilutionCalc || { water: '10', dilution: '' };
+  const presets = chemicalsSorted().filter(x => x.dilution && dilutionNumbers(x.dilution).length);
+  return `
+    <div class="card calc">
+      <label class="field"><span>水の量（L）</span><input id="calc-water" inputmode="decimal" value="${esc(c.water)}" placeholder="例：10"></label>
+      <div class="chips calc-quick">${CALC_WATERS.map(w => `<button type="button" class="filter ${String(w) === String(c.water) ? 'on' : ''}" data-action="calc-water" data-water="${w}">${w}L</button>`).join('')}</div>
+      <label class="field"><span>希釈倍率（倍）</span><input id="calc-dil" inputmode="decimal" value="${esc(c.dilution)}" placeholder="例：100　幅があれば 100〜200"></label>
+      ${presets.length ? `<div class="calc-presets">
+        <div class="prod-head">マニュアルから選ぶ</div>
+        <div class="chips">${presets.map(x => `<button type="button" class="filter ${x.dilution === c.dilution ? 'on' : ''}" data-action="calc-preset" data-dil="${esc(x.dilution)}">${esc(x.name)}<small> ${esc(dilutionLabel(x.dilution))}</small></button>`).join('')}</div>
+      </div>` : ''}
+      <div class="calc-result" id="calc-result">${dilutionResultHtml(c.water, c.dilution)}</div>
+    </div>
+    <p class="note">溶剤の量 ＝ 水の量 ÷ 希釈倍率（例：水10Lに100倍なら100ml）。</p>`;
+}
+
+async function setDilutionCalc(patch, rerender) {
+  state.dilutionCalc = { ...(state.dilutionCalc || { water: '10', dilution: '' }), ...patch };
+  if (rerender) render();
+  else {
+    const el = $('#calc-result');
+    if (el) el.innerHTML = dilutionResultHtml(state.dilutionCalc.water, state.dilutionCalc.dilution);
+    document.querySelectorAll('[data-action=calc-water]').forEach(b => b.classList.toggle('on', b.dataset.water === String(state.dilutionCalc.water)));
+    document.querySelectorAll('[data-action=calc-preset]').forEach(b => b.classList.toggle('on', b.dataset.dil === state.dilutionCalc.dilution));
+  }
+  clearTimeout(setDilutionCalc._t);
+  setDilutionCalc._t = setTimeout(() => DB.setMeta('dilutionCalc', state.dilutionCalc).catch(() => {}), 400);
+}
+
+document.addEventListener('input', e => {
+  if (e.target.id === 'calc-water') setDilutionCalc({ water: e.target.value });
+  else if (e.target.id === 'calc-dil') setDilutionCalc({ dilution: e.target.value });
+});

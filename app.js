@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 'v1.1.3'; // sw.js の VERSION と合わせる
+const APP_VERSION = 'v1.2.0'; // sw.js の VERSION と合わせる
 
 /* ---------- 定数と小さな道具 ---------- */
 const FUEL_TYPES = ['レギュラー', 'ハイオク', '軽油'];
@@ -50,6 +50,10 @@ async function load() {
   state.records = state.vehicle ? await DB.recordsFor(state.vehicle.id) : [];
   const chems = await DB.getMeta('chemicals', []);
   state.chemicals = Array.isArray(chems) ? chems : [];
+  if (!state.dilutionCalc) {
+    const dc = await DB.getMeta('dilutionCalc', null);
+    state.dilutionCalc = { water: typeof dc?.water === 'string' ? dc.water : '10', dilution: typeof dc?.dilution === 'string' ? dc.dilution : '' };
+  }
 }
 
 async function switchVehicle(id) {
@@ -883,6 +887,9 @@ document.addEventListener('click', async e => {
   else if (action === 'chem-open') openChemicalDetail(el.dataset.id);
   else if (action === 'chem-edit') openChemicalForm(state.chemicals.find(c => c.id === el.dataset.id));
   else if (action === 'chem-delete') deleteChemical(el.dataset.id);
+  else if (action === 'calc-water') setDilutionCalc({ water: el.dataset.water }, true);
+  else if (action === 'calc-preset') setDilutionCalc({ dilution: el.dataset.dil }, true);
+  else if (action === 'calc-from-chem') { closeSheet(); state.washView = 'calc'; setDilutionCalc({ dilution: el.dataset.dil }, true); window.scrollTo(0, 0); }
   else if (action === 'tire-set-new') openTireSetForm();
   else if (action === 'tire-swap') openTireSwapForm(el.dataset.id);
   else if (action === 'filter') { state.filter = el.dataset.type; render(); }

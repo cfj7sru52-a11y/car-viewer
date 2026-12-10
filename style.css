@@ -362,3 +362,16 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 .prod-spec { flex-basis: 100%; font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .prod-spec:empty { display: none; }
 .prod-spec-sub { color: var(--muted); }
+
+/* v1.2 希釈計算 */
+.calc { display: flex; flex-direction: column; gap: 12px; }
+.calc-quick { margin-top: -4px; }
+.calc-presets { display: flex; flex-direction: column; gap: 6px; }
+.filter small { font-weight: 500; opacity: .8; }
+.calc-result { background: var(--accent-soft); border-radius: 14px; padding: 14px 16px; text-align: center; }
+.calc-label { font-size: 13px; color: var(--muted); font-weight: 600; }
+.calc-value { font-size: 40px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.calc-value small { font-size: 18px; font-weight: 700; }
+.calc-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.calc-empty { font-size: 14px; color: var(--muted); }
+.seg.wide button { white-space: nowrap; padding: 4px 6px; }
