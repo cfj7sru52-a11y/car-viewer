@@ -58,12 +58,13 @@ function daysAgo(dateStr) {
 }
 
 function renderWash() {
-  const view = state.washView === 'manual' ? 'manual' : 'log';
+  const view = ['manual', 'calc'].includes(state.washView) ? state.washView : 'log';
   const seg = `<div class="seg wide wash-seg" role="tablist">
-      <button class="${view === 'log' ? 'on' : ''}" data-action="wash-view" data-view="log">洗車の記録</button>
+      <button class="${view === 'log' ? 'on' : ''}" data-action="wash-view" data-view="log">記録</button>
       <button class="${view === 'manual' ? 'on' : ''}" data-action="wash-view" data-view="manual">📖 マニュアル${state.chemicals?.length ? `<small> ${state.chemicals.length}</small>` : ''}</button>
+      <button class="${view === 'calc' ? 'on' : ''}" data-action="wash-view" data-view="calc">🧮 希釈計算</button>
     </div>`;
-  return seg + (view === 'manual' ? renderChemicals() : renderWashLog());
+  return seg + (view === 'manual' ? renderChemicals() : view === 'calc' ? renderDilutionCalc() : renderWashLog());
 }
 
 function renderWashLog() {
