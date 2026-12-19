@@ -173,7 +173,7 @@ function openWashForm(rec) {
       </div>
       <div class="field-row">
         <label class="field"><span>日付</span><input name="date" type="date" required value="${esc(r.date)}"></label>
-        <label class="field"><span>金額（円）</span><input name="cost" inputmode="numeric" value="${esc(r.cost ?? '')}"></label>
+        <label class="field"><span>金額（円）</span><input name="cost" inputmode="numeric" pattern="[0-9]*" value="${esc(r.cost ?? '')}"></label>
       </div>
       <label class="field"><span>場所・店舗</span><input name="shop" value="${esc(r.shop)}" placeholder="例：自宅、○○洗車場" data-history="wash:shop" data-history-label="場所・店舗"></label>
       <div id="hand-wash" class="sub-form" ${productsShown(cat) ? '' : 'hidden'}>
@@ -185,7 +185,7 @@ function openWashForm(rec) {
             ${manualPicks(g.key, lists[g.key])}
             <datalist id="dl-${g.key}">${productOptions(g.key).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
           </div>`).join('')}
-        <label class="field"><span>コーティングの持続の目安（か月）</span><input name="durationMonths" inputmode="numeric" value="${esc(r.durationMonths ?? '')}" placeholder="例：6"></label>
+        <label class="field"><span>コーティングの持続の目安（か月）</span><input name="durationMonths" inputmode="numeric" pattern="[0-9]*" value="${esc(r.durationMonths ?? '')}" placeholder="例：6"></label>
         <p class="hint">入れておくと、ホームの「これからの予定」に塗り直しの目安が出ます。</p>
       </div>
       <label class="field"><span>メモ</span><textarea name="memo" rows="2">${esc(r.memo)}</textarea></label>
