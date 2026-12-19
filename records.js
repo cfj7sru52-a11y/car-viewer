@@ -188,9 +188,9 @@ function openRecordForm(type, rec) {
       </div>
       <div class="field-row">
         <label class="field"><span>日付</span><input name="date" type="date" required value="${esc(r.date)}"></label>
-        <label class="field"><span>走行距離（km）${t.odometerOptional ? '（任意）' : ''}</span><input name="odometer" inputmode="numeric" value="${esc(r.odometer ?? '')}" placeholder="${odoHint ? Math.round(odoHint) : ''}"></label>
+        <label class="field"><span>走行距離（km）${t.odometerOptional ? '（任意）' : ''}</span><input name="odometer" inputmode="numeric" pattern="[0-9]*" value="${esc(r.odometer ?? '')}" placeholder="${odoHint ? Math.round(odoHint) : ''}"></label>
       </div>
-      <label class="field"><span>${esc(t.costLabel || '金額（円）')}</span><input name="cost" inputmode="numeric" value="${esc(r.cost ?? '')}"></label>
+      <label class="field"><span>${esc(t.costLabel || '金額（円）')}</span><input name="cost" inputmode="numeric" pattern="[0-9]*" value="${esc(r.cost ?? '')}"></label>
       ${fieldsHtml(t.fields, r, type)}
       <p class="hint" id="suggest-hint" hidden></p>
       <label class="field"><span>メモ</span><textarea name="memo" rows="2">${esc(r.memo)}</textarea></label>

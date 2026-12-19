@@ -274,9 +274,9 @@ function openTireSetForm(rec) {
       </div>
       <div class="field-row">
         <label class="field"><span>購入日</span><input name="date" type="date" required value="${esc(r.date)}"></label>
-        <label class="field"><span>金額（円）</span><input name="cost" inputmode="numeric" value="${esc(r.cost ?? '')}"></label>
+        <label class="field"><span>金額（円）</span><input name="cost" inputmode="numeric" pattern="[0-9]*" value="${esc(r.cost ?? '')}"></label>
       </div>
-      <label class="field"><span>このタイヤでこれまでに走った距離（km）</span><input name="initialKm" inputmode="numeric" value="${esc(r.initialKm ?? '')}" placeholder="新品なら空欄"></label>
+      <label class="field"><span>このタイヤでこれまでに走った距離（km）</span><input name="initialKm" inputmode="numeric" pattern="[0-9]*" value="${esc(r.initialKm ?? '')}" placeholder="新品なら空欄"></label>
       <p class="hint">記録を始める前に、このタイヤで走った距離のおおよそです。以後は、このタイヤを付けている間に車が走った距離を自動で足していきます。</p>
       <label class="switch-row"><span>方向性タイヤ</span><input type="checkbox" name="directional" ${r.directional ? 'checked' : ''}><span class="switch"></span></label>
       <p class="hint">タイヤの側面に回転方向の矢印（ROTATION）があるものです。オンなら前後だけ入れ替え、オフなら車の駆動方式（車両情報で設定）に合わせて前後左右を入れ替えます。</p>
@@ -345,12 +345,12 @@ function openTireSwapForm(setId, rec) {
       </div>
       <div class="field-row">
         <label class="field"><span>日付</span><input name="date" type="date" required value="${esc(rec?.date || todayStr())}"></label>
-        <label class="field"><span>走行距離（km）</span><input name="odometer" inputmode="numeric" required value="${esc(rec?.odometer ?? '')}" placeholder="${odoHint ? Math.round(odoHint) : ''}"></label>
+        <label class="field"><span>走行距離（km）</span><input name="odometer" inputmode="numeric" pattern="[0-9]*" required value="${esc(rec?.odometer ?? '')}" placeholder="${odoHint ? Math.round(odoHint) : ''}"></label>
       </div>
       <label class="switch-row"><span>ローテーションする</span><input type="checkbox" name="rotated" ${rec ? (rec.rotated ? 'checked' : '') : 'checked'}><span class="switch"></span></label>
       <div id="swap-preview"></div>
       <div class="field-row">
-        <label class="field"><span>工賃（円）</span><input name="cost" inputmode="numeric" value="${esc(rec?.cost ?? '')}"></label>
+        <label class="field"><span>工賃（円）</span><input name="cost" inputmode="numeric" pattern="[0-9]*" value="${esc(rec?.cost ?? '')}"></label>
         <label class="field"><span>店舗</span><input name="shop" value="${esc(rec?.shop)}" placeholder="自分で／○○店" data-history="tire:shop" data-history-label="店舗"></label>
       </div>
       <label class="field"><span>メモ</span><textarea name="memo" rows="2">${esc(rec?.memo)}</textarea></label>
@@ -408,7 +408,7 @@ function openTireCheckForm(setId, rec) {
       <p class="row-title">${esc(setName(set))}</p>
       <div class="field-row">
         <label class="field"><span>日付</span><input name="date" type="date" required value="${esc(rec?.date || todayStr())}"></label>
-        <label class="field"><span>走行距離（km）（任意）</span><input name="odometer" inputmode="numeric" value="${esc(rec?.odometer ?? '')}"></label>
+        <label class="field"><span>走行距離（km）（任意）</span><input name="odometer" inputmode="numeric" pattern="[0-9]*" value="${esc(rec?.odometer ?? '')}"></label>
       </div>
       <label class="field"><span>いちばん浅い溝の深さ（mm）</span><input name="treadDepth" inputmode="decimal" required value="${esc(rec?.treadDepth ?? '')}"></label>
       <p class="hint">新品はおよそ${s.treadNew}mm。${set.season === 'winter' ? 'スタッドレスは溝が新品の半分になると（プラットフォームが出ると）冬用として使えません。' : '1.6mmでスリップサインが出て使用禁止です。4mmを切ったら交換を考えましょう。'}</p>

@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 'v1.4.0'; // sw.js の VERSION と合わせる
+const APP_VERSION = 'v1.4.1'; // sw.js の VERSION と合わせる
 
 /* ---------- 定数と小さな道具 ---------- */
 const FUEL_TYPES = ['レギュラー', 'ハイオク', '軽油'];
@@ -473,6 +473,16 @@ function openSheet(html, onMount) {
   requestAnimationFrame(() => { sheet.classList.add('open'); $('#sheet-backdrop').classList.add('open'); });
   onMount && onMount(sheet);
   attachHistoryPicks(sheet);
+  normalizeDigitInputs(sheet);
+}
+
+/* 金額・距離などの整数欄は pattern="[0-9]*" でiPhoneにテンキーを出す。
+ * 貼り付けなどで全角数字やカンマ・空白が入っても、そのまま保存できるよう直す。 */
+function normalizeDigitInputs(sheet) {
+  sheet.querySelectorAll('input[pattern="[0-9]*"]').forEach(el => el.addEventListener('change', () => {
+    const v = el.value.replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xFEE0)).replace(/[,，\s]/g, '');
+    if (v !== el.value) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }
+  }));
 }
 
 /* ---------- 場所・店舗を過去の入力から選ぶ ----------
@@ -578,12 +588,12 @@ function openVehicleForm(vehicle) {
       <label class="field"><span>名前（必須）</span><input name="name" required value="${esc(v.name)}" placeholder="例：マイカー"></label>
       <label class="field"><span>車種・型式</span><input name="model" value="${esc(v.model)}" placeholder="例：プリウス ZVW50"></label>
       <div class="field-row">
-        <label class="field"><span>年式</span><input name="year" inputmode="numeric" value="${esc(v.year)}" placeholder="2020"></label>
+        <label class="field"><span>年式</span><input name="year" inputmode="numeric" pattern="[0-9]*" value="${esc(v.year)}" placeholder="2020"></label>
         <label class="field"><span>ナンバー</span><input name="plate" value="${esc(v.plate)}" placeholder="品川 300 あ 12-34"></label>
       </div>
       <div class="field-row">
         <label class="field"><span>購入日</span><input name="purchaseDate" type="date" value="${esc(v.purchaseDate)}"></label>
-        <label class="field"><span>今の総走行距離（km）</span><input name="odometer" inputmode="numeric" value="${esc(odoNow ?? '')}" placeholder="メーターの数字"></label>
+        <label class="field"><span>今の総走行距離（km）</span><input name="odometer" inputmode="numeric" pattern="[0-9]*" value="${esc(odoNow ?? '')}" placeholder="メーターの数字"></label>
       </div>
       <p class="hint">メーター（オドメーター）の数字です。給油などを記録すると、そのときの距離で自動的に更新されます。</p>
       <div class="field-row">
@@ -680,10 +690,10 @@ function openFuelForm(rec) {
       </div>` : ''}
       <div class="field-row">
         <label class="field"><span>日付</span><input name="date" type="date" required value="${esc(r.date)}"></label>
-        <label class="field"><span>走行距離（km）</span><input name="odometer" inputmode="numeric" required value="${esc(r.odometer ?? '')}" placeholder="${odoHint ? Math.round(odoHint) : ''}"></label>
+        <label class="field"><span>走行距離（km）</span><input name="odometer" inputmode="numeric" pattern="[0-9]*" required value="${esc(r.odometer ?? '')}" placeholder="${odoHint ? Math.round(odoHint) : ''}"></label>
       </div>
       <div class="field-row three">
-        <label class="field"><span>金額（円）</span><input name="cost" inputmode="numeric" value="${esc(r.cost ?? '')}"></label>
+        <label class="field"><span>金額（円）</span><input name="cost" inputmode="numeric" pattern="[0-9]*" value="${esc(r.cost ?? '')}"></label>
         <label class="field"><span>単価（円/L）</span><input name="unitPrice" inputmode="decimal" value="${esc(r.unitPrice ?? '')}"></label>
         <label class="field"><span>給油量（L）</span><input name="liters" inputmode="decimal" required value="${esc(r.liters ?? '')}"></label>
       </div>
