@@ -9,7 +9,7 @@ const RECORD_TYPES = {
     categories: ['車検', '法定点検', 'オイル交換', 'オイルエレメント交換', 'ワイパーゴム交換', '部品交換', '修理', 'その他'],
     fields: [
       { name: 'content', label: '作業内容', type: 'text', placeholder: '例：エンジンオイル 0W-20 4L' },
-      { name: 'shop', label: '店舗・作業した人', type: 'text', placeholder: '例：○○ディーラー、自分で' },
+      { name: 'shop', label: '店舗・作業した人', type: 'text', placeholder: '例：○○ディーラー、自分で', history: '店舗' },
       { name: 'nextDate', label: '次回予定日', type: 'date', half: true },
       { name: 'nextOdometer', label: '次回予定距離（km）', type: 'number', half: true },
     ],
@@ -31,7 +31,7 @@ const RECORD_TYPES = {
     label: '洗車', icon: '🧽',
     categories: ['手洗い', '洗車機', 'コーティング', 'その他'],
     fields: [
-      { name: 'shop', label: '店舗', type: 'text' },
+      { name: 'shop', label: '店舗', type: 'text', history: '店舗' },
       { name: 'coatingName', label: 'コーティングの種類', type: 'text', half: true, placeholder: '例：ガラス系' },
       { name: 'durationMonths', label: '持続期間（か月）', type: 'number', half: true },
     ],
@@ -149,25 +149,28 @@ function upcomingText(it) {
 }
 
 /* ---------- 給油以外の記録の入力フォーム ---------- */
-function fieldHtml(f, value) {
+function fieldHtml(f, value, type) {
   const v = value ?? '';
   const name = `name="${f.name}"`;
   let input;
   if (f.type === 'textarea') input = `<textarea ${name} rows="2" placeholder="${esc(f.placeholder || '')}">${esc(v)}</textarea>`;
   else if (f.type === 'date') input = `<input ${name} type="date" value="${esc(v)}">`;
   else if (f.type === 'number') input = `<input ${name} inputmode="decimal" value="${esc(v)}" placeholder="${esc(f.placeholder || '')}">`;
-  else input = `<input ${name} value="${esc(v)}" placeholder="${esc(f.placeholder || '')}">`;
+  else {
+    const hist = f.history && type ? ` data-history="${esc(type)}:${esc(f.name)}" data-history-label="${esc(f.history)}"` : '';
+    input = `<input ${name} value="${esc(v)}" placeholder="${esc(f.placeholder || '')}"${hist}>`;
+  }
   return `<label class="field"><span>${esc(f.label)}</span>${input}</label>`;
 }
 
-function fieldsHtml(fields, r) {
+function fieldsHtml(fields, r, type) {
   const out = [];
   for (let i = 0; i < fields.length; i++) {
     const f = fields[i];
     if (f.half && fields[i + 1]?.half) {
-      out.push(`<div class="field-row">${fieldHtml(f, r[f.name])}${fieldHtml(fields[i + 1], r[fields[i + 1].name])}</div>`);
+      out.push(`<div class="field-row">${fieldHtml(f, r[f.name], type)}${fieldHtml(fields[i + 1], r[fields[i + 1].name], type)}</div>`);
       i++;
-    } else out.push(fieldHtml(f, r[f.name]));
+    } else out.push(fieldHtml(f, r[f.name], type));
   }
   return out.join('');
 }
@@ -188,7 +191,7 @@ function openRecordForm(type, rec) {
         <label class="field"><span>走行距離（km）${t.odometerOptional ? '（任意）' : ''}</span><input name="odometer" inputmode="numeric" value="${esc(r.odometer ?? '')}" placeholder="${odoHint ? Math.round(odoHint) : ''}"></label>
       </div>
       <label class="field"><span>${esc(t.costLabel || '金額（円）')}</span><input name="cost" inputmode="numeric" value="${esc(r.cost ?? '')}"></label>
-      ${fieldsHtml(t.fields, r)}
+      ${fieldsHtml(t.fields, r, type)}
       <p class="hint" id="suggest-hint" hidden></p>
       <label class="field"><span>メモ</span><textarea name="memo" rows="2">${esc(r.memo)}</textarea></label>
       ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-record" data-id="${esc(rec.id)}">この記録を削除</button>`}

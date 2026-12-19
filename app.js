@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 'v1.3.0'; // sw.js の VERSION と合わせる
+const APP_VERSION = 'v1.4.0'; // sw.js の VERSION と合わせる
 
 /* ---------- 定数と小さな道具 ---------- */
 const FUEL_TYPES = ['レギュラー', 'ハイオク', '軽油'];
@@ -472,6 +472,56 @@ function openSheet(html, onMount) {
   $('#sheet-backdrop').hidden = false;
   requestAnimationFrame(() => { sheet.classList.add('open'); $('#sheet-backdrop').classList.add('open'); });
   onMount && onMount(sheet);
+  attachHistoryPicks(sheet);
+}
+
+/* ---------- 場所・店舗を過去の入力から選ぶ ----------
+ * data-history="種類:項目"（例 fuel:station）を付けた入力欄の下に、
+ * その種類の記録で前に入れた値をボタンで並べる（全車両から、新しく使った順）。
+ * 押すと入力欄に入り、もう一度押すと消える。手で入力してもよい。 */
+const HISTORY_PICK_MAX = 8;
+async function attachHistoryPicks(sheet) {
+  const inputs = [...sheet.querySelectorAll('input[data-history]')];
+  if (!inputs.length) return;
+  const all = await DB.getAll('records');
+  if (!sheet.contains(inputs[0])) return; // 読み込み中にシートが閉じた・差し替わった
+  for (const input of inputs) {
+    const [type, field] = input.dataset.history.split(':');
+    const seen = new Map(); // 値 → いちばん新しく使った日付
+    for (const r of all) {
+      if (r.type !== type) continue;
+      const v = String(r[field] ?? '').trim();
+      if (!v) continue;
+      const key = `${r.date || ''}\t${r.updatedAt || 0}`;
+      if (!seen.has(v) || seen.get(v) < key) seen.set(v, key);
+    }
+    const names = [...seen.entries()].sort((a, b) => (a[1] < b[1] ? 1 : a[1] > b[1] ? -1 : 0)).map(e => e[0]);
+    if (!names.length) continue;
+    const listId = `hist-${type}-${field}`;
+    input.setAttribute('list', listId);
+    const box = document.createElement('div');
+    box.className = 'prod-picks history-picks';
+    box.innerHTML = `<div class="prod-picks-head">🕘 前に入れた${esc(input.dataset.historyLabel || '場所')}から選ぶ</div>
+      <div class="chips">${names.slice(0, HISTORY_PICK_MAX).map(n => `<button type="button" class="filter" data-hist-pick data-name="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+      <datalist id="${esc(listId)}">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
+    const anchor = input.closest('.field-row') || input.closest('.field');
+    anchor.after(box);
+    const sync = () => box.querySelectorAll('[data-hist-pick]').forEach(b => {
+      const on = b.dataset.name === input.value.trim();
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
+    });
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-hist-pick]');
+      if (!b) return;
+      input.value = input.value.trim() === b.dataset.name ? '' : b.dataset.name;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      sync();
+    });
+    input.addEventListener('input', sync);
+    sync();
+  }
 }
 
 function closeSheet() {
@@ -642,7 +692,7 @@ function openFuelForm(rec) {
       <p class="hint">金額指定でも燃費は出ます（給油を続けて記録するほど正確になります）。満タンにした回どうしの間は、より正確な満タン法で計算します。</p>
       <div class="field-row">
         <label class="field"><span>油種</span><select name="fuelType">${FUEL_TYPES.map(f => `<option ${f === r.fuelType ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
-        <label class="field"><span>スタンド</span><input name="station" value="${esc(r.station)}" placeholder="例：ENEOS ○○店"></label>
+        <label class="field"><span>スタンド</span><input name="station" value="${esc(r.station)}" placeholder="例：ENEOS ○○店" data-history="fuel:station" data-history-label="スタンド"></label>
       </div>
       <label class="field"><span>メモ</span><textarea name="memo" rows="2">${esc(r.memo)}</textarea></label>
       ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-record" data-id="${esc(rec.id)}">この記録を削除</button>`}

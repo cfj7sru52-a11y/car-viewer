@@ -175,7 +175,7 @@ function openWashForm(rec) {
         <label class="field"><span>日付</span><input name="date" type="date" required value="${esc(r.date)}"></label>
         <label class="field"><span>金額（円）</span><input name="cost" inputmode="numeric" value="${esc(r.cost ?? '')}"></label>
       </div>
-      <label class="field"><span>場所・店舗</span><input name="shop" value="${esc(r.shop)}" placeholder="例：自宅、○○洗車場"></label>
+      <label class="field"><span>場所・店舗</span><input name="shop" value="${esc(r.shop)}" placeholder="例：自宅、○○洗車場" data-history="wash:shop" data-history-label="場所・店舗"></label>
       <div id="hand-wash" class="sub-form" ${productsShown(cat) ? '' : 'hidden'}>
         ${PRODUCT_GROUPS.map(g => `
           <div class="prod-group" data-group="${g.key}" ${groupShown(g, cat) ? '' : 'hidden'}>
