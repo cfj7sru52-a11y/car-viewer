@@ -324,6 +324,9 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 .add-prod { align-self: flex-start; min-height: 36px; padding: 4px 0; font-weight: 600; }
 .tab span { white-space: nowrap; }
 .prod-group[hidden] { display: none; }
+.prod-picks { display: flex; flex-direction: column; gap: 6px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.prod-picks-head { font-size: 12px; font-weight: 700; color: var(--muted); }
+.prod-picks .filter { min-height: 36px; }
 
 /* レシート読み取り */
 .receipt { display: flex; flex-direction: column; gap: 6px; }
