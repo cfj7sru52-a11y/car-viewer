@@ -351,7 +351,7 @@ function openTireSwapForm(setId, rec) {
       <div id="swap-preview"></div>
       <div class="field-row">
         <label class="field"><span>工賃（円）</span><input name="cost" inputmode="numeric" value="${esc(rec?.cost ?? '')}"></label>
-        <label class="field"><span>店舗</span><input name="shop" value="${esc(rec?.shop)}" placeholder="自分で／○○店"></label>
+        <label class="field"><span>店舗</span><input name="shop" value="${esc(rec?.shop)}" placeholder="自分で／○○店" data-history="tire:shop" data-history-label="店舗"></label>
       </div>
       <label class="field"><span>メモ</span><textarea name="memo" rows="2">${esc(rec?.memo)}</textarea></label>
       ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-record" data-id="${esc(rec.id)}">この記録を削除</button>`}
