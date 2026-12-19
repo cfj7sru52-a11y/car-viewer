@@ -135,6 +135,24 @@ function prodSpec(name) {
   const extra = isShampoo(c) ? dilutionAmount(c.dilution) : '';
   return `📖 ${specBadges(c)}${extra ? ` <span class="prod-spec-sub">${esc(extra)}</span>` : ''}`;
 }
+// マニュアルに登録したもの（この種類）から選ぶボタン。押すと空いている欄に入る。もう一度押すと外す
+function manualPicks(key, values) {
+  const list = chemicalsSorted().filter(c => c.kind === key);
+  if (!list.length) return '';
+  return `<div class="prod-picks">
+    <div class="prod-picks-head">📖 マニュアルから選ぶ</div>
+    <div class="chips">${list.map(c => `<button type="button" class="filter ${values.includes(c.name) ? 'on' : ''}" data-prod-pick="${key}" data-name="${esc(c.name)}" aria-pressed="${values.includes(c.name)}">${esc(c.name)}</button>`).join('')}</div>
+  </div>`;
+}
+// 入力欄の中身に合わせて、選ぶボタンの on/off をそろえる
+function syncPicks(group) {
+  const names = [...group.querySelectorAll('.prod-row input')].map(i => i.value.trim());
+  group.querySelectorAll('[data-prod-pick]').forEach(b => {
+    const on = names.includes(b.dataset.name);
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on);
+  });
+}
 // 記録の入力候補：過去に使ったもの＋マニュアルに登録したもの
 const productOptions = key => [...new Set([...productHistory(key), ...(state.chemicals || []).filter(c => c.kind === key).map(c => c.name)])];
 
@@ -164,6 +182,7 @@ function openWashForm(rec) {
             <div class="prod-head">${g.label}</div>
             <div class="prod-list">${lists[g.key].map(v => productInput(g, v)).join('')}</div>
             <button type="button" class="link add-prod" data-prod-add="${g.key}">＋ ${g.label}を追加</button>
+            ${manualPicks(g.key, lists[g.key])}
             <datalist id="dl-${g.key}">${productOptions(g.key).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
           </div>`).join('')}
         <label class="field"><span>コーティングの持続の目安（か月）</span><input name="durationMonths" inputmode="numeric" value="${esc(r.durationMonths ?? '')}" placeholder="例：6"></label>
@@ -182,8 +201,32 @@ function openWashForm(rec) {
     form.addEventListener('input', e => {
       const spec = e.target.closest('.prod-row')?.querySelector('.prod-spec');
       if (spec) spec.innerHTML = prodSpec(e.target.value);
+      const group = e.target.closest('.prod-group');
+      if (group) syncPicks(group);
     });
     form.addEventListener('click', e => {
+      const pick = e.target.closest('[data-prod-pick]');
+      if (pick) {
+        const g = PRODUCT_GROUPS.find(x => x.key === pick.dataset.prodPick);
+        const group = pick.closest('.prod-group');
+        const list = group.querySelector('.prod-list');
+        const name = pick.dataset.name;
+        const inputs = [...list.querySelectorAll('input')];
+        const hit = inputs.find(i => i.value.trim() === name);
+        if (hit) {
+          // もう選んであれば外す（最後の1行は空にするだけ）
+          if (list.children.length > 1) hit.closest('.prod-row').remove();
+          else { hit.value = ''; hit.closest('.prod-row').querySelector('.prod-spec').innerHTML = ''; }
+        } else {
+          const empty = inputs.find(i => !i.value.trim());
+          if (empty) {
+            empty.value = name;
+            empty.closest('.prod-row').querySelector('.prod-spec').innerHTML = prodSpec(name);
+          } else list.insertAdjacentHTML('beforeend', productInput(g, name));
+        }
+        syncPicks(group);
+        return;
+      }
       const add = e.target.closest('[data-prod-add]');
       if (add) {
         const g = PRODUCT_GROUPS.find(x => x.key === add.dataset.prodAdd);
@@ -195,8 +238,10 @@ function openWashForm(rec) {
       const del = e.target.closest('[data-prod-del]');
       if (del) {
         const list = del.closest('.prod-list');
+        const group = del.closest('.prod-group');
         if (list.children.length > 1) del.parentElement.remove();
         else { del.parentElement.querySelector('input').value = ''; del.parentElement.querySelector('.prod-spec').innerHTML = ''; }
+        syncPicks(group);
       }
     });
     form.addEventListener('submit', async e => {
